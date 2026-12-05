@@ -55,6 +55,9 @@ class Repository(private val fetcher: Fetcher, private val base: String = "https
     suspend fun searchPage(query: String, page: Int): SearchPage =
         Parser.parseSearchPage(page(searchUrl(query, page), 10 * 60_000L, ".appRow"))
 
+    /** The site's home page "Latest Uploads", grouped one entry per app. One request. */
+    suspend fun home(): List<AppEntry> = Parser.groupByApp(Parser.parseHome(page("$base/", 0, ".listWidget .appRow") { Parser.parseHome(it).isNotEmpty() }))
+
     suspend fun releases(appPath: String) =
         Parser.parseReleases(page(base + appPath, 60 * 60_000L, ".listWidget .appRow") { Parser.parseReleases(it).isNotEmpty() })
     /** Reads the variant page and returns the URL of the site's own download page (the page behind its button). */

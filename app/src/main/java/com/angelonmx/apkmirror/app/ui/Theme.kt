@@ -33,7 +33,28 @@ private val Dark = darkColorScheme(
     error = Color(0xFFF2B8B5),
 )
 
-/** Follows the system light/dark setting. Text/background pairs are Material roles chosen for strong contrast. */
+/** accent -> (light primary, light container, dark primary, dark container) */
+private val accents = mapOf(
+    "violet" to listOf(0xFF4A2FC4, 0xFFE6DEFF, 0xFFCABEFF, 0xFF4A2FC4),
+    "blue" to listOf(0xFF0B57D0, 0xFFD3E3FD, 0xFFA8C7FA, 0xFF0842A0),
+    "green" to listOf(0xFF1B6B2F, 0xFFB8F0C0, 0xFF9CD6A5, 0xFF0F5223),
+    "orange" to listOf(0xFFA84300, 0xFFFFDBCB, 0xFFFFB693, 0xFF7A3000),
+    "red" to listOf(0xFFB3261E, 0xFFFFDAD6, 0xFFFFB4AB, 0xFF8C1D18),
+    "pink" to listOf(0xFFA0306B, 0xFFFFD8E8, 0xFFFFB0D2, 0xFF7C2352),
+)
+
+/** Light, dark or system; an accent color; optional high contrast (pure black and white). Text/background pairs keep strong contrast. */
 @Composable
-fun AppTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun AppTheme(look: MainViewModel.Look, content: @Composable () -> Unit) {
+    val dark = when (look.mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+    val c = accents.getValue(look.accent).map { Color(it) }
+    var scheme = if (dark) Dark.copy(primary = c[2], onPrimary = Color(0xFF101010), primaryContainer = c[3], onPrimaryContainer = Color.White)
+                 else Light.copy(primary = c[0], onPrimary = Color.White, primaryContainer = c[1], onPrimaryContainer = Color(0xFF101010))
+    if (look.contrast) scheme = if (dark) scheme.copy(
+        background = Color.Black, surface = Color.Black, onBackground = Color.White, onSurface = Color.White,
+        surfaceVariant = Color(0xFF1C1C1C), onSurfaceVariant = Color.White, primary = Color(0xFFFFFF66), onPrimary = Color.Black)
+    else scheme.copy(
+        background = Color.White, surface = Color.White, onBackground = Color.Black, onSurface = Color.Black,
+        surfaceVariant = Color(0xFFEDEDED), onSurfaceVariant = Color.Black, primary = c[3].takeIf { false } ?: c[0], onPrimary = Color.White)
+    MaterialTheme(colorScheme = scheme, content = content)
+}

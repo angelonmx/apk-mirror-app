@@ -54,6 +54,14 @@ object Parser {
         return SearchPage(parseRows(doc.select(".appRow")), doc.selectFirst("a.nextpostslink") != null)
     }
 
+    /** The site's home page: the "Latest Uploads" list (falls back to every release row on the page). */
+    fun parseHome(html: String): List<AppResult> {
+        if (isChallenge(html)) throw ChallengeException()
+        val doc = Jsoup.parse(html)
+        val widget = doc.select(".listWidget").firstOrNull { it.text().trimStart().startsWith("Latest Uploads", true) }
+        return parseRows((widget ?: doc).select(".appRow")).filter { it.isRelease }
+    }
+
     /** "Telegram 13.4.4" -> ("Telegram", "13.4.4"); "App 2.1 beta" -> ("App", "2.1 beta"). No version found: (title, null). */
     fun splitTitle(title: String): Pair<String, String?> {
         val t = title.trim().split(Regex("\\s+"))

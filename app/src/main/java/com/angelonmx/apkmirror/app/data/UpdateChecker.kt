@@ -6,7 +6,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-data class LatestRelease(val version: String, val url: String, val apkUrl: String? = null, val apkName: String? = null)
+data class LatestRelease(val version: String, val url: String, val apkUrl: String? = null, val apkName: String? = null, val notes: String = "", val published: String = "")
 
 class UpdateCheckException(val reason: String) : Exception(reason)
 
@@ -53,7 +53,7 @@ object UpdateChecker {
                 val n = a.optString("name")
                 if (n.endsWith(".apk", true) && !n.contains("debug", true)) { apkUrl = a.optString("browser_download_url").ifEmpty { null }; apkName = n; break }
             }
-            val r = LatestRelease(tag.removePrefix("v"), url, apkUrl, apkName)
+            val r = LatestRelease(tag.removePrefix("v"), url, apkUrl, apkName, o.optString("body").trim(), o.optString("published_at"))
             if (best == null || isNewer(r.version, best.version)) best = r
         }
         return best

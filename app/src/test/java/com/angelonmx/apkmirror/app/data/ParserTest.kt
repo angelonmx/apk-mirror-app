@@ -65,6 +65,14 @@ class ParserTest {
         assertThrows(ChallengeException::class.java) { Parser.parseSearch(fx("challenge.html")) }
     }
 
+    @Test fun homeUsesLatestUploadsWidget() {
+        val r = Parser.parseHome(fx("home_example.html"))
+        assertEquals(2, r.size) // both Latest Uploads releases, not the featured widget, not the plain app row
+        assertEquals("Example App 2.0", r[0].title)
+        assertEquals("Example Dev", r[0].developer)
+        assertTrue(r.all { it.isRelease && it.path.contains("/example-app/") })
+    }
+
     @Test fun rateLimiterSpacesRequests() = runTest {
         var t = 0L; val sleeps = mutableListOf<Long>()
         val rl = RateLimiter(3000, { t }, { sleeps += it; t += it })

@@ -9,6 +9,10 @@ import kotlinx.coroutines.launch
 import com.angelonmx.apkmirror.app.Lang
 import com.angelonmx.apkmirror.app.R
 import com.angelonmx.apkmirror.app.SearchPrefs
+import com.angelonmx.apkmirror.app.Favorites
+import com.angelonmx.apkmirror.app.Fav
+import com.angelonmx.apkmirror.app.Appearance
+import com.angelonmx.apkmirror.app.Misc
 import com.angelonmx.apkmirror.app.data.*
 
 sealed interface Screen {
@@ -19,6 +23,7 @@ sealed interface Screen {
     data class Verify(val url: String) : Screen
     data class Site(val url: String) : Screen
     data object Settings : Screen
+    data class SettingsCat(val id: String) : Screen
 }
 
 sealed interface Load<out T> {
@@ -43,13 +48,13 @@ sealed interface UpdateState {
     data object Checking : UpdateState
     data object UpToDate : UpdateState
     data class Error(val reason: String) : UpdateState
-    data class Available(val version: String, val url: String, val apkUrl: String?) : UpdateState
+    data class Available(val version: String, val url: String, val apkUrl: String?, val notes: String = "", val published: String = "") : UpdateState
 }
 
 sealed interface DownloadState {
     data object Idle : DownloadState
     data class Working(val message: String, val percent: Int) : DownloadState
-    data class Done(val file: java.io.File) : DownloadState
+    data class Done(val file: java.io.File, val savedTo: String? = null) : DownloadState
     /** [fallbackUrl] lets the user finish on the site's own page. */
     data class Failed(val message: String, val fallbackUrl: String?) : DownloadState
 }
@@ -64,6 +69,32 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private var downloadJob: kotlinx.coroutines.Job? = null
     val base = "https://www.apkmirror.com"
 
+    val tab = MutableStateFlow(0)   // 0 Explore, 1 Search, 2 Favorites
+    val home = MutableStateFlow<Load<List<AppEntry>>>(Load.Idle)
+    private var homeJob: kotlinx.coroutines.Job? = null
+    /** The site's "Latest Uploads", one request, only when the Explore tab opens or the user taps Refresh. */
+    fun loadHome() {
+        homeJob?.cancel()
+        home.value = Load.Loading
+        homeJob = viewModelScope.launch {
+            home.value = try { Load.Ok(repo.home()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+        }
+    }
+
+    val favorites = MutableStateFlow(Favorites.load(app))
+    fun isFavorite(appPath: String) = favorites.value.any { it.appPath == appPath }
+    /** Returns true when the app is now a favorite. */
+    fun toggleFavorite(name: String, appPath: String): Boolean {
+        val list = Favorites.toggle(favorites.value, Fav(name, appPath))
+        Favorites.save(app, list); favorites.value = list
+        return list.any { it.appPath == appPath }
+    }
+
+    val notice = MutableStateFlow("")
+    data class Look(val mode: String, val accent: String, val contrast: Boolean)
+    val look = MutableStateFlow(Look(Appearance.mode(app), Appearance.accent(app), Appearance.contrast(app)))
+    fun setLook(l: Look) { Appearance.save(app, l.mode, l.accent, l.contrast); look.value = l }
+
     private val _stack = MutableStateFlow<List<Screen>>(listOf(Screen.Search))
     val stack: StateFlow<List<Screen>> = _stack
     val search = MutableStateFlow<Load<SearchView>>(Load.Idle)
@@ -72,6 +103,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun open(s: Screen) {
         if (s is Screen.Download) linkStatus.value = ""
+        if (s is Screen.Releases) notice.value = ""
         if (s is Screen.Download && downloadJob?.isActive != true) download.value = DownloadState.Idle
         _stack.value = _stack.value + s
         when (s) {
@@ -119,6 +151,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun doSearch(query: String) {
         if (query.isBlank()) { search.value = Load.Fail(str(R.string.type_name)); return }
+        tab.value = 1
         searchJob?.cancel()
         search.value = Load.Loading
         searchJob = viewModelScope.launch {
@@ -187,7 +220,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                         Installer.progress(app, title, pct)
                     }
                 }
-                download.value = DownloadState.Done(file)
+                download.value = DownloadState.Done(file, Storage.export(app, file))
                 Installer.done(app, title, file)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: ChallengeException) { fail(title, str(R.string.err_challenge), pageUrl)
@@ -220,15 +253,17 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for a newer release on GitHub. Always ends in a visible result: found, up to date, or an error with its reason. */
-    fun checkUpdates(@Suppress("UNUSED_PARAMETER") force: Boolean = true) {
+    fun checkUpdates(manual: Boolean = true) {
         if (update.value == UpdateState.Checking) return
         update.value = UpdateState.Checking
         viewModelScope.launch {
             update.value = try {
                 val latest = UpdateChecker.fetch()
                 val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
-                if (latest != null && UpdateChecker.isNewer(latest.version, current)) UpdateState.Available(latest.version, latest.url, latest.apkUrl)
-                else UpdateState.UpToDate
+                if (latest != null && UpdateChecker.isNewer(latest.version, current)) {
+                    if (manual || Misc.ignoredUpdate(app) != latest.version) updateDialog.value = true
+                    UpdateState.Available(latest.version, latest.url, latest.apkUrl, latest.notes, latest.published)
+                } else UpdateState.UpToDate
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: UpdateCheckException) { UpdateState.Error(e.reason)
             } catch (e: Exception) { UpdateState.Error(e.message ?: str(R.string.err_network)) }
@@ -240,9 +275,19 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun autoCheckOnOpen() {
         if (autoChecked) return
         autoChecked = true
-        if (SearchPrefs.autoUpdate(app)) checkUpdates()
+        if (SearchPrefs.autoUpdate(app)) checkUpdates(manual = false)
     }
 
+    val updateDialog = MutableStateFlow(false)
+    val ignoredUpdate = MutableStateFlow(Misc.ignoredUpdate(app))
+    /** "Later": close the dialog, ask again next time. */
+    fun updateLater() { updateDialog.value = false }
+    /** "No": do not offer this version again automatically. */
+    fun updateIgnore() {
+        (update.value as? UpdateState.Available)?.let { Misc.saveIgnoredUpdate(app, it.version); ignoredUpdate.value = it.version }
+        updateDialog.value = false
+    }
+    fun clearIgnoredUpdate() { Misc.saveIgnoredUpdate(app, null); ignoredUpdate.value = null }
     val updateDownload = MutableStateFlow<DownloadState>(DownloadState.Idle)
     private var updateJob: kotlinx.coroutines.Job? = null
 

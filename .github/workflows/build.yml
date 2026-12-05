@@ -67,9 +67,16 @@ jobs:
         with:
           name: APK-Mirror-signed
           path: dist/APK-Mirror-v*-universal.apk
+      - name: Release notes from CHANGELOG.md (tags only)
+        if: ${{ steps.ks.outputs.path != '' && startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          TAG=${GITHUB_REF_NAME}
+          awk -v tag="## $TAG" '$0 == tag {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed -e 's/^\s*//' -e '/^$/d' > "$RUNNER_TEMP/body.md"
+          [ -s "$RUNNER_TEMP/body.md" ] || echo "Release $TAG" > "$RUNNER_TEMP/body.md"
       - name: Attach to GitHub release (tags only)
         if: ${{ steps.ks.outputs.path != '' && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
           files: dist/APK-Mirror-v*-universal.apk
+          body_path: ${{ runner.temp }}/body.md
           prerelease: true

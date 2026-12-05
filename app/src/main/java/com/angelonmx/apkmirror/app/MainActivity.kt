@@ -27,8 +27,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AppTheme { Surface {
+            val look by vm.look.collectAsState()
+            AppTheme(look) { Surface {
                 FirstLaunchPermissions(notifPermission::launch)
+                val showUpdate by vm.updateDialog.collectAsState()
+                if (showUpdate) UpdateDialog(vm)
                 val stack by vm.stack.collectAsState()
                 BackHandler(enabled = stack.size > 1) { vm.back() }
                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
@@ -38,8 +41,9 @@ class MainActivity : ComponentActivity() {
                         is Screen.Variants -> VariantsScreen(vm, s)
                         is Screen.Download -> DownloadScreen(vm, s)
                         is Screen.Verify -> VerifyScreen(vm, s)
-                        is Screen.Site -> SiteScreen(s)
+                        is Screen.Site -> SiteScreen(vm, s)
                         Screen.Settings -> SettingsScreen(vm)
+                        is Screen.SettingsCat -> SettingsCatScreen(vm, s)
                     }
                 }
             } }

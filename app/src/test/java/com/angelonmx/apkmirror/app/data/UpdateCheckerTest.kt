@@ -24,6 +24,7 @@ class UpdateCheckerTest {
 class UpdateListTest {
     private val json = """[
       {"tag_name":"v1.0.1","html_url":"https://github.com/x/y/releases/tag/v1.0.1","draft":false,"prerelease":true,
+       "body":"Bug fixes and tabs","published_at":"2030-01-02T03:04:05Z",
        "assets":[{"name":"APK-Mirror-v1.0.1-universal-debug.apk","browser_download_url":"https://example.invalid/d.apk"},{"name":"APK-Mirror-v1.0.1-universal.apk","browser_download_url":"https://example.invalid/r.apk"}]},
       {"tag_name":"v1.0.2","html_url":"https://github.com/x/y/releases/tag/v1.0.2","draft":true,"prerelease":false,"assets":[]},
       {"tag_name":"v1.0.0","html_url":"https://github.com/x/y/releases/tag/v1.0.0","draft":false,"prerelease":true,"assets":[]}
@@ -33,6 +34,8 @@ class UpdateListTest {
         val r = UpdateChecker.parseList(json)!!
         assertEquals("1.0.1", r.version)
         assertEquals("https://example.invalid/r.apk", r.apkUrl)
+        assertEquals("Bug fixes and tabs", r.notes)
+        assertEquals("2030-01-02T03:04:05Z", r.published)
         assertTrue(UpdateChecker.isNewer(r.version, "1.0.0"))
         assertFalse(UpdateChecker.isNewer(r.version, "1.0.1"))
     }

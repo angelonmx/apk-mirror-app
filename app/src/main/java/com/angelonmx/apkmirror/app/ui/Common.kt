@@ -52,3 +52,20 @@ fun <T> LoadView(state: Load<T>, loadingText: String, onRetry: () -> Unit, onVer
         is Load.Ok -> ok(state.value)
     }
 }
+
+
+/** Top bar of every inner screen: Back on the left, the title centered, an optional action on the right. */
+@Composable
+fun AppBar(title: String, onBack: (() -> Unit)?, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Box(Modifier.width(100.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+            if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.back)) }
+        }
+        Text(
+            title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        Box(Modifier.width(100.dp), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) { action?.invoke() }
+    }
+}

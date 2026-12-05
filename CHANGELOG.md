@@ -1,0 +1,21 @@
+# Changelog
+
+## v1.1.0
+- Update alert is now a dialog: version, publish date and changelog as separate text, with "No" (ignore this version), "Más tarde" and "Actualizar ahora".
+- Three tabs on the main screen: Inicio/Explorar (the site's Latest Uploads home list), Buscar and Favoritos.
+- Favorites: save apps and open them later from the Favoritos tab; add or remove from the app's screen.
+- App screen: back top-left, name centered, "Opciones" menu top-right (copy link, share link, add/remove favorite).
+- Settings with categories: General, Apariencia (theme, accent, light/dark, high contrast), Opciones de descarga (choose the download folder), Actualizaciones and Acerca de.
+- Downloads can be copied to a folder you choose (SAF picker).
+- Every inner screen has Back top-left and the title centered.
+
+## v1.0.2
+- No page caching: every page is fetched fresh; an empty page is never reused.
+- Setting to turn the automatic update check on or off.
+- Update check now sees pre-releases, and can download the new APK in the app (user taps, Android installs).
+
+## v1.0.1
+- One entry per app in search, result limit setting, copy-link action; pages are checked for content before use (fixes the variants list sometimes coming up empty).
+
+## v1.0.0
+- First release.
