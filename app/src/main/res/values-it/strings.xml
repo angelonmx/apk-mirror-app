@@ -82,4 +82,16 @@
     <string name="about_unofficial">Questa app non è ufficiale. La sua funzione è semplificare il download di un\'app da APKMirror.</string>
     <string name="about_license">Licenza: GNU GPL-3.0. Il codice sorgente è libero.</string>
     <string name="about_privacy">Questa app non raccoglie nulla. Non ha account, statistiche o tracker e non invia dati su di te a nessuno.</string>
+    <string name="search_limit_title">Limite dei risultati di ricerca (app)</string>
+    <string name="load_more">Carica altri risultati</string>
+    <string name="limit_reached">Limite di %1$d app raggiunto. Puoi cambiarlo nelle Impostazioni.</string>
+    <string name="no_more_results">Nessun altro risultato.</string>
+    <string name="latest_version_found">Ultima versione trovata: %1$s</string>
+    <string name="latest_tag">ultima</string>
+    <string name="err_empty_page">La pagina è stata caricata ma l\'elenco era vuoto. Riprova, oppure apri la pagina sul sito.</string>
+    <string name="loading_more">Caricamento di altri risultati…</string>
+    <string name="copy_link">Copia il link di download</string>
+    <string name="link_copying">Lettura della pagina del sito…</string>
+    <string name="link_copied">Link copiato: la pagina dietro il pulsante Scarica del sito.</string>
+    <string name="link_copied_page">Impossibile leggere il pulsante Scarica. È stato copiato l\'indirizzo della pagina della variante.</string>
 </resources>

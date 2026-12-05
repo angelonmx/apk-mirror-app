@@ -82,4 +82,16 @@
     <string name="about_unofficial">このアプリは非公式です。APKMirror からのアプリのダウンロードを簡単にすることを目的としています。</string>
     <string name="about_license">ライセンス: GNU GPL-3.0。ソースコードは自由です。</string>
     <string name="about_privacy">このアプリは何も収集しません。アカウント、分析、トラッカーはなく、あなたに関するデータをどこにも送信しません。</string>
+    <string name="search_limit_title">検索結果の上限（アプリ数）</string>
+    <string name="load_more">さらに読み込む</string>
+    <string name="limit_reached">上限の %1$d 件に達しました。設定で変更できます。</string>
+    <string name="no_more_results">これ以上の結果はありません。</string>
+    <string name="latest_version_found">見つかった最新バージョン: %1$s</string>
+    <string name="latest_tag">最新</string>
+    <string name="err_empty_page">ページは読み込まれましたが、一覧が空でした。再試行するか、サイトでページを開いてください。</string>
+    <string name="loading_more">さらに読み込み中…</string>
+    <string name="copy_link">ダウンロードリンクをコピー</string>
+    <string name="link_copying">サイトのページを読み込み中…</string>
+    <string name="link_copied">リンクをコピーしました。サイトのダウンロードボタンの先のページです。</string>
+    <string name="link_copied_page">ダウンロードボタンを読み取れませんでした。代わりにバリアントのページのアドレスをコピーしました。</string>
 </resources>

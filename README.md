@@ -6,9 +6,15 @@ Created by angelonmx. This app is not official. Its functionality tries to simpl
 
 ## What it does
 - Search, versions, variants (architecture, Android, DPI), and one-tap download. Download only starts when you tap. No crawling, no background fetching, no ad bypass.
+- Search lists one entry per app (name, developer, latest version seen in the results). Tap an app for its versions (latest first), then a version for its variants, then a variant for: Download, Copy download link, Open in browser.
+- Search result limit in Settings (25 to 1000 apps). The first page loads on search; more pages load only when you tap "Load more", one request each.
 - Languages: system default, Spanish, English, Chinese, Japanese, German, Italian, Portuguese (Settings).
 - Update check: only tells you a newer release exists on GitHub (angelonmx/apk-mirror-app) and opens the page. It never downloads or installs by itself.
 - Open-in-site fallback when the site shows a verification page.
+
+## Changelog
+- 1.0.1: one entry per app in search, result limit setting, copy-link action, pages are checked for their content before being used and an empty page is never cached (fixes the variants list sometimes coming up empty).
+- 1.0.0: first release.
 
 ## Privacy
 The app collects nothing: no accounts, analytics or trackers. It only talks to apkmirror.com (and to GitHub for the update check). No code of its own in C/C++. The only native library is a small AndroidX one, and the APK includes it for arm32 (armeabi-v7a), arm64 (arm64-v8a), x86 and x86_64. CI checks that both ARM builds are present.

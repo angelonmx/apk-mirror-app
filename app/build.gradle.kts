@@ -10,8 +10,8 @@ android {
         applicationId = "com.angelonmx.apkmirror.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.0"
+        versionCode = 5
+        versionName = "1.0.1"
     }
     signingConfigs {
         // Only used when the release workflow provides these variables.

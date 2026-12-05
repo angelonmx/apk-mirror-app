@@ -48,6 +48,38 @@ object Parser {
         return parseRows(Jsoup.parse(html).select(".appRow"))
     }
 
+    fun parseSearchPage(html: String): SearchPage {
+        if (isChallenge(html)) throw ChallengeException()
+        val doc = Jsoup.parse(html)
+        return SearchPage(parseRows(doc.select(".appRow")), doc.selectFirst("a.nextpostslink") != null)
+    }
+
+    /** "Telegram 13.4.4" -> ("Telegram", "13.4.4"); "App 2.1 beta" -> ("App", "2.1 beta"). No version found: (title, null). */
+    fun splitTitle(title: String): Pair<String, String?> {
+        val t = title.trim().split(Regex("\\s+"))
+        val i = t.indexOfLast { it.firstOrNull()?.isDigit() == true || (it.length > 1 && it[0] in "vV" && it[1].isDigit()) }
+        if (i <= 0) return title.trim() to null
+        return t.subList(0, i).joinToString(" ") to t.subList(i, t.size).joinToString(" ")
+    }
+
+    private fun appPathOf(releasePath: String) = releasePath.trimEnd('/').substringBeforeLast('/') + "/"
+
+    /** One entry per app, in the order apps first appear. The latest version is the newest one seen for that app. */
+    fun groupByApp(rows: List<AppResult>): List<AppEntry> {
+        class Acc(val name: String, val path: String, var version: String?, var dev: String?, var date: String?, var n: Int)
+        val map = LinkedHashMap<String, Acc>()
+        for (r in rows) {
+            val appPath = if (r.isRelease) appPathOf(r.path) else r.path
+            val (name, ver) = if (r.isRelease) splitTitle(r.title) else (r.title to null)
+            val a = map[appPath]
+            if (a == null) { map[appPath] = Acc(name, appPath, ver, r.developer, r.date, 1); continue }
+            a.n++
+            if (a.dev == null) a.dev = r.developer
+            if (ver != null && (a.version == null || UpdateChecker.isNewer(ver, a.version!!))) { a.version = ver; a.date = r.date ?: a.date }
+        }
+        return map.values.map { AppEntry(it.name, it.path, it.version, it.dev, it.date, it.n) }
+    }
+
     /** Version list of an app page. Uses the main list (p-relative), not "related apps". */
     fun parseReleases(html: String): List<Release> {
         if (isChallenge(html)) throw ChallengeException()

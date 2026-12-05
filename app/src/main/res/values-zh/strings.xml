@@ -82,4 +82,16 @@
     <string name="about_unofficial">本应用为非官方应用，旨在简化从 APKMirror 下载应用的过程。</string>
     <string name="about_license">许可证：GNU GPL-3.0。源代码是自由的。</string>
     <string name="about_privacy">本应用不收集任何信息。没有账号、统计或跟踪器，也不会发送任何关于您的数据。</string>
+    <string name="search_limit_title">搜索结果上限（应用数）</string>
+    <string name="load_more">加载更多结果</string>
+    <string name="limit_reached">已达到 %1$d 个应用的上限。可在设置中更改。</string>
+    <string name="no_more_results">没有更多结果。</string>
+    <string name="latest_version_found">找到的最新版本：%1$s</string>
+    <string name="latest_tag">最新</string>
+    <string name="err_empty_page">页面已加载，但列表为空。请重试，或在网站上打开该页面。</string>
+    <string name="loading_more">正在加载更多结果…</string>
+    <string name="copy_link">复制下载链接</string>
+    <string name="link_copying">正在读取网站页面…</string>
+    <string name="link_copied">链接已复制：网站“下载”按钮所指向的页面。</string>
+    <string name="link_copied_page">无法读取“下载”按钮，已改为复制变体页面地址。</string>
 </resources>

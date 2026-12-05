@@ -33,3 +33,17 @@ data class VariantsPage(val title: String, val stats: ReleaseStats?, val variant
 
 class ChallengeException : Exception("The site asked for a human verification (Cloudflare).")
 class RateLimitedException : Exception("The site is limiting requests. Wait a minute.")
+
+class EmptyPageException : Exception("The page loaded but the list was empty.")
+
+/** One app in the search list. [latestVersion] is the newest version seen in the search results, not a guarantee. */
+data class AppEntry(
+    val name: String,
+    val appPath: String,
+    val latestVersion: String?,
+    val developer: String?,
+    val date: String?,
+    val seenVersions: Int,
+)
+
+data class SearchPage(val rows: List<AppResult>, val hasNext: Boolean)

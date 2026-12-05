@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.json.JSONTokener
 import kotlin.coroutines.resume
 
@@ -42,21 +43,35 @@ class WebViewFetcher(context: Context, private val limiter: RateLimiter = RateLi
     private fun decode(raw: String): String =
         (JSONTokener(raw).nextValue() as? String).orEmpty()
 
-    override suspend fun get(url: String): String = limiter.run {
+    override suspend fun get(url: String): String = get(url, null)
+
+    /**
+     * Loads [url], waits for the browser check to clear, and for the page to really be this page (not the previous one)
+     * and, when [expect] is given, for that element to exist (up to about 20 s more). Returns the HTML as it is then.
+     */
+    override suspend fun get(url: String, expect: String?): String = limiter.run {
         withContext(Dispatchers.Main) {
             val w = view()
             finishedUrl = null
             w.loadUrl(url)
+            val wantPath = url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfter("://")
             var html = ""
-            // Wait up to ~30 s for the load, and for a browser-check page to clear itself.
             var tries = 0
-            while (html.isEmpty() && tries++ < 60) {
+            var readyAt = -1
+            while (tries++ < 100) {
                 delay(500)
-                if (finishedUrl != null) {
-                    val title = decode(js(w, "document.title"))
-                    if (!title.contains("Just a moment", true) && !title.contains("Attention Required", true)) {
-                        html = decode(js(w, "document.documentElement.outerHTML"))
-                    }
+                val fin = finishedUrl ?: continue
+                if (fin.startsWith("about:")) continue
+                val title = decode(js(w, "document.title"))
+                if (title.contains("Just a moment", true) || title.contains("Attention Required", true)) continue
+                val here = decode(js(w, "location.href")).substringBefore('?').substringBefore('#').trimEnd('/').substringAfter("://")
+                // After a redirect the path can differ; do not wait forever for an exact match.
+                if (here != wantPath && tries < 40) continue
+                if (readyAt < 0) readyAt = tries
+                val present = expect == null || js(w, "document.querySelector(${JSONObject.quote(expect)}) !== null") == "true"
+                if (present || tries - readyAt >= 40) {
+                    html = decode(js(w, "document.documentElement.outerHTML"))
+                    break
                 }
             }
             if (html.isEmpty()) {

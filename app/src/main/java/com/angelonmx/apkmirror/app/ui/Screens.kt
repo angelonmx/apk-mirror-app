@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.angelonmx.apkmirror.app.Lang
+import com.angelonmx.apkmirror.app.SearchPrefs
 import com.angelonmx.apkmirror.app.R
 import com.angelonmx.apkmirror.app.data.*
 
@@ -60,20 +63,28 @@ fun SearchScreen(vm: MainViewModel) {
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { vm.open(Screen.Settings) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.settings_button)) }
         Spacer(Modifier.height(12.dp))
-        LoadView(state, stringResource(R.string.searching), { vm.doSearch(query) }, { vm.open(Screen.Verify(vm.base)) }) { (q, items) ->
-            Text(if (items.isEmpty()) stringResource(R.string.no_results, q) else stringResource(R.string.results_count, items.size, q),
+        LoadView(state, stringResource(R.string.searching), { vm.doSearch(query) }, { vm.open(Screen.Verify(vm.base)) }) { sv ->
+            Text(if (sv.entries.isEmpty()) stringResource(R.string.no_results, sv.query) else stringResource(R.string.results_count, sv.entries.size, sv.query),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             LazyColumn(Modifier.fillMaxSize()) {
-                items(items) { r ->
-                    val by = r.developer?.let { ctx.getString(R.string.by_dev, it) }
-                    val spoken = listOfNotNull(r.title, by, r.variantsText, r.date, r.stats?.spoken(ctx)).joinToString(", ")
-                    A11yRow(spoken, ctx.getString(if (r.isRelease) R.string.open_variants else R.string.open_versions), {
-                        if (r.isRelease) vm.open(Screen.Variants(r.path, r.title)) else vm.open(Screen.Releases(r.path, r.title))
-                    }) {
-                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                items(sv.entries) { e ->
+                    val by = e.developer?.let { ctx.getString(R.string.by_dev, it) }
+                    val latest = e.latestVersion?.let { ctx.getString(R.string.latest_version_found, it) }
+                    val spoken = listOfNotNull(e.name, by, latest, e.date).joinToString(", ")
+                    A11yRow(spoken, ctx.getString(R.string.open_versions), { vm.open(Screen.Releases(e.appPath, e.name)) }) {
+                        Text(e.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         by?.let { Text(it) }
-                        Text(listOfNotNull(r.variantsText, r.date).joinToString(" · "))
-                        r.stats?.spoken(ctx)?.let { Text(it) }
+                        latest?.let { Text(it) }
+                        e.date?.let { Text(it) }
+                    }
+                }
+                item {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        if (sv.loadingMore) Text(stringResource(R.string.loading_more), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        sv.moreError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
+                        if (sv.hasMore && !sv.loadingMore) BigButton(stringResource(R.string.load_more)) { vm.loadMore() }
+                        if (sv.limitReached) Text(stringResource(R.string.limit_reached, SearchPrefs.limit(ctx)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        else if (!sv.hasMore && !sv.loadingMore && sv.entries.isNotEmpty()) Text(stringResource(R.string.no_more_results))
                     }
                 }
             }
@@ -90,10 +101,11 @@ fun ReleasesScreen(vm: MainViewModel, s: Screen.Releases) {
         LoadView(state, stringResource(R.string.loading_versions), { vm.retryCurrent() }, { vm.open(Screen.Verify(vm.base + s.appPath)) }) { items ->
             Text(stringResource(R.string.versions_count, items.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             LazyColumn(Modifier.fillMaxSize()) {
-                items(items) { r ->
-                    val spoken = listOfNotNull(r.title, r.variantsText, r.date, r.stats?.spoken(ctx)).joinToString(", ")
+                itemsIndexed(items) { i, r ->
+                    val tag = if (i == 0) ctx.getString(R.string.latest_tag) else null
+                    val spoken = listOfNotNull(r.title, tag, r.variantsText, r.date, r.stats?.spoken(ctx)).joinToString(", ")
                     A11yRow(spoken, ctx.getString(R.string.open_variants), { vm.open(Screen.Variants(r.path, r.title)) }) {
-                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(if (tag != null) "${r.title} · $tag" else r.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Text(listOfNotNull(r.variantsText, r.date).joinToString(" · "))
                         r.stats?.spoken(ctx)?.let { Text(it) }
                     }
@@ -170,7 +182,11 @@ fun DownloadScreen(vm: MainViewModel, s: Screen.Download) {
             DownloadState.Idle -> {
                 BigButton(stringResource(R.string.download_action)) { vm.startDownload(s.variant, s.appTitle) }
                 Spacer(Modifier.height(8.dp))
-                BigButton(stringResource(R.string.open_site)) { vm.open(Screen.Site(vm.base + s.variant.path)) }
+                BigButton(stringResource(R.string.copy_link)) { vm.copyLink(s.variant) }
+                Spacer(Modifier.height(8.dp))
+                BigButton(stringResource(R.string.open_browser)) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.base + s.variant.path))) }
+                val ls by vm.linkStatus.collectAsState()
+                if (ls.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text(ls, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
             }
             is DownloadState.Working -> {
                 // Live region: the text changes at most every 10 percent so the reader is not flooded.
@@ -255,6 +271,19 @@ fun SettingsScreen(vm: MainViewModel) {
                 }) {
                     Text(if (selected) "✓ $name" else name, style = MaterialTheme.typography.titleMedium,
                         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        var limit by remember { mutableStateOf(SearchPrefs.limit(ctx)) }
+        Text(stringResource(R.string.search_limit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(4.dp))
+        LazyRow {
+            items(SearchPrefs.options) { n ->
+                val sel = n == limit
+                OutlinedButton(onClick = { SearchPrefs.save(ctx, n); limit = n }, modifier = Modifier.heightIn(min = 56.dp).padding(end = 8.dp)
+                    .semantics { contentDescription = if (sel) "$n, ${ctx.getString(R.string.language_selected)}" else "$n" }) {
+                    Text(if (sel) "✓ $n" else "$n")
                 }
             }
         }

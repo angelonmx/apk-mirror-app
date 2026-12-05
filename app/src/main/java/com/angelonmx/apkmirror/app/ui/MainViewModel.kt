@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import com.angelonmx.apkmirror.app.Lang
 import com.angelonmx.apkmirror.app.R
+import com.angelonmx.apkmirror.app.SearchPrefs
 import com.angelonmx.apkmirror.app.data.*
 
 sealed interface Screen {
@@ -26,6 +27,16 @@ sealed interface Load<out T> {
     data class Ok<T>(val value: T) : Load<T>
     data class Fail(val message: String, val needsVerification: Boolean = false) : Load<Nothing>
 }
+
+/** The grouped search list. [hasMore]: the site has another page and the limit is not reached yet. */
+data class SearchView(
+    val query: String,
+    val entries: List<AppEntry>,
+    val hasMore: Boolean,
+    val loadingMore: Boolean = false,
+    val limitReached: Boolean = false,
+    val moreError: String? = null,
+)
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -55,11 +66,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val _stack = MutableStateFlow<List<Screen>>(listOf(Screen.Search))
     val stack: StateFlow<List<Screen>> = _stack
-    val search = MutableStateFlow<Load<Pair<String, List<AppResult>>>>(Load.Idle)
+    val search = MutableStateFlow<Load<SearchView>>(Load.Idle)
     val releases = MutableStateFlow<Load<List<Release>>>(Load.Idle)
     val variants = MutableStateFlow<Load<VariantsPage>>(Load.Idle)
 
     fun open(s: Screen) {
+        if (s is Screen.Download) linkStatus.value = ""
         if (s is Screen.Download && downloadJob?.isActive != true) download.value = DownloadState.Idle
         _stack.value = _stack.value + s
         when (s) {
@@ -85,30 +97,68 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun message(e: Exception): Load.Fail = when (e) {
+        is EmptyPageException -> Load.Fail(str(R.string.err_empty_page))
         is ChallengeException -> Load.Fail(str(R.string.err_challenge), needsVerification = true)
         is RateLimitedException -> Load.Fail(str(R.string.err_ratelimit))
         else -> Load.Fail(str(R.string.err_load, e.message ?: str(R.string.err_network)))
     }
 
+    private var searchJob: kotlinx.coroutines.Job? = null
+    private var releasesJob: kotlinx.coroutines.Job? = null
+    private var variantsJob: kotlinx.coroutines.Job? = null
+    private var rows = mutableListOf<AppResult>()
+    private var nextPage = 2
+    private var siteHasNext = false
+
+    private fun searchView(query: String, loadingMore: Boolean = false, moreError: String? = null): SearchView {
+        val limit = SearchPrefs.limit(app)
+        val all = Parser.groupByApp(rows)
+        val reached = all.size >= limit
+        return SearchView(query, all.take(limit), hasMore = siteHasNext && !reached, loadingMore = loadingMore, limitReached = reached, moreError = moreError)
+    }
+
     fun doSearch(query: String) {
         if (query.isBlank()) { search.value = Load.Fail(str(R.string.type_name)); return }
+        searchJob?.cancel()
         search.value = Load.Loading
-        viewModelScope.launch {
-            search.value = try { Load.Ok(query to repo.search(query)) } catch (e: Exception) { message(e) }
+        searchJob = viewModelScope.launch {
+            search.value = try {
+                val page = repo.searchPage(query, 1)
+                rows = page.rows.toMutableList(); nextPage = 2; siteHasNext = page.hasNext
+                Load.Ok(searchView(query))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+        }
+    }
+
+    /** One more page of results, only when the user taps "Load more". One request. */
+    fun loadMore() {
+        val cur = (search.value as? Load.Ok)?.value ?: return
+        if (!cur.hasMore || cur.loadingMore) return
+        search.value = Load.Ok(cur.copy(loadingMore = true, moreError = null))
+        searchJob = viewModelScope.launch {
+            try {
+                val page = repo.searchPage(cur.query, nextPage)
+                rows.addAll(page.rows); nextPage++; siteHasNext = page.hasNext && page.rows.isNotEmpty()
+                search.value = Load.Ok(searchView(cur.query))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                search.value = Load.Ok(searchView(cur.query, moreError = (message(e) as Load.Fail).message))
+            }
         }
     }
 
     private fun loadReleases(appPath: String) {
+        releasesJob?.cancel()
         releases.value = Load.Loading
-        viewModelScope.launch {
-            releases.value = try { Load.Ok(repo.releases(appPath)) } catch (e: Exception) { message(e) }
+        releasesJob = viewModelScope.launch {
+            releases.value = try { Load.Ok(repo.releases(appPath)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
         }
     }
 
     private fun loadVariants(path: String) {
+        variantsJob?.cancel()
         variants.value = Load.Loading
-        viewModelScope.launch {
-            variants.value = try { Load.Ok(repo.variants(path)) } catch (e: Exception) { message(e) }
+        variantsJob = viewModelScope.launch {
+            variants.value = try { Load.Ok(repo.variants(path)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
         }
     }
 
@@ -142,6 +192,25 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: ChallengeException) { fail(title, str(R.string.err_challenge), pageUrl)
             } catch (e: Exception) { fail(title, e.message ?: str(R.string.err_network), pageUrl) }
+        }
+    }
+
+    val linkStatus = MutableStateFlow("")
+
+    /**
+     * Copies the site's own link for this variant: the page behind the site's "DOWNLOAD" button (read from the variant page, one request,
+     * only when the user taps). If that button cannot be read, copies the variant page address instead. Never builds download.php links.
+     */
+    fun copyLink(v: Variant) {
+        linkStatus.value = str(R.string.link_copying)
+        viewModelScope.launch {
+            val pageUrl = base + v.path
+            val found = try { repo.downloadPageUrl(v.path) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            val url = found ?: pageUrl
+            val ok = found != null
+            val cm = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("APKMirror", url))
+            linkStatus.value = str(if (ok) R.string.link_copied else R.string.link_copied_page)
         }
     }
 
