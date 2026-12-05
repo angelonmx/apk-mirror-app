@@ -30,10 +30,15 @@ jobs:
               if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q ' lib/'; then echo "missing $abi"; exit 1; fi
             fi
           done
+      - name: Name the debug APK
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/APK-Mirror-v$V-universal-debug.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: APK-Mirror-debug
+          path: dist/APK-Mirror-v*-universal-debug.apk
 
       # Optional signed release. Runs only when the KEYSTORE_BASE64 secret exists.
       - name: Decode keystore
@@ -52,14 +57,19 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
+      - name: Name the signed APK
+        if: ${{ steps.ks.outputs.path != '' }}
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "dist/APK-Mirror-v$V-universal.apk"
       - uses: actions/upload-artifact@v4
         if: ${{ steps.ks.outputs.path != '' }}
         with:
-          name: app-release-signed
-          path: app/build/outputs/apk/release/app-release.apk
+          name: APK-Mirror-signed
+          path: dist/APK-Mirror-v*-universal.apk
       - name: Attach to GitHub release (tags only)
         if: ${{ steps.ks.outputs.path != '' && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/app-release.apk
+          files: dist/APK-Mirror-v*-universal.apk
           prerelease: true
