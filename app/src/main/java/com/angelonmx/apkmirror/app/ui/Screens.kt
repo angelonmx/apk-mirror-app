@@ -11,6 +11,12 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,18 +44,9 @@ fun SearchScreen(vm: MainViewModel) {
     val state by vm.search.collectAsState()
     val update by vm.update.collectAsState()
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { vm.checkUpdates(force = false) }
+    LaunchedEffect(Unit) { vm.autoCheckOnOpen() }
     Column(Modifier.fillMaxSize()) {
-        (update as? UpdateState.Available)?.let { u ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(stringResource(R.string.update_available, u.version), color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    Spacer(Modifier.height(8.dp))
-                    BigButton(stringResource(R.string.update_open)) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) }
-                }
-            }
-        }
+        if (update is UpdateState.Available) { UpdateBlock(vm); Spacer(Modifier.height(8.dp)) }
         ScreenTitle(stringResource(R.string.search_title))
         OutlinedTextField(
             value = query, onValueChange = { query = it },
@@ -252,34 +249,78 @@ fun VerifyScreen(vm: MainViewModel, s: Screen.Verify) {
     }
 }
 
+/** Update status and, when a newer version exists, the prompt: download and install (each on a tap) or open the release page. */
+@Composable
+fun UpdateBlock(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val update by vm.update.collectAsState()
+    val dl by vm.updateDownload.collectAsState()
+    val u = update
+    val msg = when (u) {
+        UpdateState.Idle -> ""
+        UpdateState.Checking -> stringResource(R.string.update_checking)
+        UpdateState.UpToDate -> stringResource(R.string.update_none)
+        is UpdateState.Error -> stringResource(R.string.update_error_reason, u.reason)
+        is UpdateState.Available -> stringResource(R.string.update_available, u.version)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        if (msg.isNotEmpty()) Text(msg, color = if (u is UpdateState.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+        if (u is UpdateState.Available) {
+            Spacer(Modifier.height(8.dp))
+            when (val d = dl) {
+                DownloadState.Idle -> if (u.apkUrl != null) BigButton(stringResource(R.string.update_download)) { vm.downloadUpdate(u) }
+                is DownloadState.Working -> {
+                    Text(if (d.percent >= 0) stringResource(R.string.downloading_pct, d.percent) else d.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    LinearProgressIndicator(progress = { d.percent.coerceAtLeast(0) / 100f }, Modifier.fillMaxWidth())
+                }
+                is DownloadState.Done -> {
+                    if (!Installer.canInstall(ctx)) {
+                        Text(stringResource(R.string.done_need_perm), Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                        BigButton(stringResource(R.string.allow_unknown)) { ctx.startActivity(Installer.unknownSourcesSettings(ctx)) }
+                    } else {
+                        Text(stringResource(R.string.done_msg, d.file.name), Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                        BigButton(stringResource(R.string.install)) { ctx.startActivity(Installer.installIntent(ctx, d.file)) }
+                    }
+                }
+                is DownloadState.Failed -> {
+                    Text(d.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                    BigButton(stringResource(R.string.retry)) { vm.downloadUpdate(u) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            BigButton(stringResource(R.string.update_open)) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) }
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
-    val update by vm.update.collectAsState()
     val current = Lang.saved(ctx)
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle(stringResource(R.string.settings_title))
-        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(4.dp))
-        LazyColumn(Modifier.weight(1f, fill = false)) {
-            items(Lang.codes) { code ->
-                val name = if (code == "system") ctx.getString(R.string.language_system) else Lang.nativeNames.getValue(code)
-                val selected = code == current
-                val spoken = if (selected) "$name, ${ctx.getString(R.string.language_selected)}" else name
-                A11yRow(spoken, name, {
-                    if (!selected) { Lang.save(ctx, code); (ctx as? Activity)?.recreate() }
-                }) {
-                    Text(if (selected) "✓ $name" else name, style = MaterialTheme.typography.titleMedium,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+
+        Text(stringResource(R.string.update_section), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        var auto by remember { mutableStateOf(SearchPrefs.autoUpdate(ctx)) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .toggleable(value = auto, role = Role.Switch, onValueChange = { auto = it; SearchPrefs.saveAutoUpdate(ctx, it) }),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.auto_update_label), Modifier.weight(1f))
+            Switch(checked = auto, onCheckedChange = null)
         }
-        Spacer(Modifier.height(12.dp))
+        BigButton(stringResource(R.string.update_check)) { vm.checkUpdates() }
+        Spacer(Modifier.height(8.dp))
+        UpdateBlock(vm)
+        Spacer(Modifier.height(16.dp))
+
         var limit by remember { mutableStateOf(SearchPrefs.limit(ctx)) }
         Text(stringResource(R.string.search_limit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
-        LazyRow {
-            items(SearchPrefs.options) { n ->
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            SearchPrefs.options.forEach { n ->
                 val sel = n == limit
                 OutlinedButton(onClick = { SearchPrefs.save(ctx, n); limit = n }, modifier = Modifier.heightIn(min = 56.dp).padding(end = 8.dp)
                     .semantics { contentDescription = if (sel) "$n, ${ctx.getString(R.string.language_selected)}" else "$n" }) {
@@ -287,27 +328,28 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        BigButton(stringResource(R.string.update_check)) { vm.checkUpdates(force = true) }
-        Spacer(Modifier.height(8.dp))
-        val msg = when (val u = update) {
-            UpdateState.Idle -> ""
-            UpdateState.Checking -> stringResource(R.string.update_checking)
-            UpdateState.UpToDate -> stringResource(R.string.update_none)
-            UpdateState.Error -> stringResource(R.string.update_error)
-            is UpdateState.Available -> stringResource(R.string.update_available, u.version)
+        Spacer(Modifier.height(16.dp))
+
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(4.dp))
+        Lang.codes.forEach { code ->
+            val name = if (code == "system") ctx.getString(R.string.language_system) else Lang.nativeNames.getValue(code)
+            val selected = code == current
+            val spoken = if (selected) "$name, ${ctx.getString(R.string.language_selected)}" else name
+            A11yRow(spoken, name, {
+                if (!selected) { Lang.save(ctx, code); (ctx as? Activity)?.recreate() }
+            }) {
+                Text(if (selected) "✓ $name" else name, style = MaterialTheme.typography.titleMedium,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        if (msg.isNotEmpty()) Text(msg, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        (update as? UpdateState.Available)?.let { u ->
-            Spacer(Modifier.height(8.dp))
-            BigButton(stringResource(R.string.update_open)) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) }
-        }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text("APK Mirror ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}")
         Text(stringResource(R.string.about_author))
         Text(stringResource(R.string.about_unofficial))
         Text(stringResource(R.string.about_license))
         Text(stringResource(R.string.about_privacy))
+        Spacer(Modifier.height(16.dp))
     }
 }

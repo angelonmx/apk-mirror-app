@@ -8,4 +8,7 @@ object SearchPrefs {
     const val DEFAULT = 50
     fun limit(c: Context): Int = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("search_limit", DEFAULT).takeIf { it in options } ?: DEFAULT
     fun save(c: Context, n: Int) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putInt("search_limit", n).apply() }
+    /** Check for updates when the app opens. On by default. */
+    fun autoUpdate(c: Context): Boolean = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getBoolean("auto_update", true)
+    fun saveAutoUpdate(c: Context, on: Boolean) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putBoolean("auto_update", on).apply() }
 }

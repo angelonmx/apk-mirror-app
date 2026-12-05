@@ -40,6 +40,9 @@ class WebViewFetcher(context: Context, private val limiter: RateLimiter = RateLi
         w.evaluateJavascript(script) { c.resume(it ?: "null") }
     }
 
+    /** Forget the browser engine's cached pages and history. Cookies stay so the site's browser check is not repeated every time. */
+    fun clearCaches() { view().apply { clearCache(true); clearHistory() }; android.webkit.WebStorage.getInstance().deleteAllData() }
+
     private fun decode(raw: String): String =
         (JSONTokener(raw).nextValue() as? String).orEmpty()
 

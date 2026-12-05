@@ -94,4 +94,8 @@
     <string name="link_copying">正在读取网站页面…</string>
     <string name="link_copied">链接已复制：网站“下载”按钮所指向的页面。</string>
     <string name="link_copied_page">无法读取“下载”按钮，已改为复制变体页面地址。</string>
+    <string name="update_error_reason">无法检查更新：%1$s</string>
+    <string name="update_download">下载并安装更新</string>
+    <string name="update_section">更新</string>
+    <string name="auto_update_label">打开应用时检查更新</string>
 </resources>

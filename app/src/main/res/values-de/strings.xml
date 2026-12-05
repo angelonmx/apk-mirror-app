@@ -94,4 +94,8 @@
     <string name="link_copying">Seite der Website wird gelesen…</string>
     <string name="link_copied">Link kopiert: die Seite hinter dem Download-Button der Website.</string>
     <string name="link_copied_page">Der Download-Button konnte nicht gelesen werden. Stattdessen wurde die Adresse der Variantenseite kopiert.</string>
+    <string name="update_error_reason">Update-Suche fehlgeschlagen: %1$s</string>
+    <string name="update_download">Update herunterladen und installieren</string>
+    <string name="update_section">Updates</string>
+    <string name="auto_update_label">Beim Öffnen der App nach Updates suchen</string>
 </resources>

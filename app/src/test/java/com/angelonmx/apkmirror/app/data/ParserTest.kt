@@ -72,11 +72,11 @@ class ParserTest {
         assertEquals(listOf(3000L, 3000L), sleeps)
     }
 
-    @Test fun repositoryCachesAndNeverUsesDownloadPhp() = runTest {
+    @Test fun repositoryDoesNotCacheAndNeverUsesDownloadPhp() = runTest {
         val urls = mutableListOf<String>()
         val repo = Repository(object : Fetcher { override suspend fun get(url: String): String { urls += url; return fx("search_example.html") } })
         repo.search("example"); repo.search("example")
-        assertEquals(1, urls.size)
+        assertEquals(2, urls.size)
         assertTrue(urls[0].contains("s=example"))
         assertFalse(urls.any { it.contains("download.php") })
     }

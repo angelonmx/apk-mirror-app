@@ -94,4 +94,8 @@
     <string name="link_copying">Lendo a página do site…</string>
     <string name="link_copied">Link copiado: a página por trás do botão Baixar do site.</string>
     <string name="link_copied_page">Não foi possível ler o botão Baixar. Foi copiado o endereço da página da variante.</string>
+    <string name="update_error_reason">Não foi possível buscar atualizações: %1$s</string>
+    <string name="update_download">Baixar e instalar a atualização</string>
+    <string name="update_section">Atualizações</string>
+    <string name="auto_update_label">Buscar atualizações ao abrir o app</string>
 </resources>

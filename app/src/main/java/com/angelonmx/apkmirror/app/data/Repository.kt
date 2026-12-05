@@ -35,17 +35,13 @@ class HttpFetcher(
     }
 }
 
-/** Reads pages only; never touches /download.php (disallowed by robots.txt). Caches for the session. */
+/** Reads pages only; never touches /download.php (disallowed by robots.txt). Nothing is cached: every screen reads the page again. */
 class Repository(private val fetcher: Fetcher, private val base: String = "https://www.apkmirror.com") {
-    private class Entry(val at: Long, val html: String)
-    private val cache = HashMap<String, Entry>()
 
-    /** A page is cached only after it passed [valid], so an empty or half-loaded page is never kept and retry really re-loads. */
+    /** Reads the page; an empty or half-loaded page ([valid] false) is an error so Retry reads it again. [ttlMs] is unused (no caching). */
     private suspend fun page(url: String, ttlMs: Long, expect: String? = null, valid: (String) -> Boolean = { true }): String {
-        cache[url]?.let { if (System.currentTimeMillis() - it.at < ttlMs) return it.html }
         val html = fetcher.get(url, expect)
         if (!valid(html)) throw EmptyPageException()
-        cache[url] = Entry(System.currentTimeMillis(), html)
         return html
     }
 

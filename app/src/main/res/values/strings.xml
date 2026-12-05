@@ -94,4 +94,8 @@
     <string name="link_copying">Reading the site page…</string>
     <string name="link_copied">Link copied: the page behind the site\'s Download button.</string>
     <string name="link_copied_page">Could not read the Download button. Copied the variant page address instead.</string>
+    <string name="update_error_reason">Could not check for updates: %1$s</string>
+    <string name="update_download">Download and install the update</string>
+    <string name="update_section">Updates</string>
+    <string name="auto_update_label">Check for updates when the app opens</string>
 </resources>

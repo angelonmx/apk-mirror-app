@@ -42,8 +42,8 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    data object Error : UpdateState
-    data class Available(val version: String, val url: String) : UpdateState
+    data class Error(val reason: String) : UpdateState
+    data class Available(val version: String, val url: String, val apkUrl: String?) : UpdateState
 }
 
 sealed interface DownloadState {
@@ -55,7 +55,7 @@ sealed interface DownloadState {
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
-    private val webFetcher = WebViewFetcher(app)
+    private val webFetcher = WebViewFetcher(app).also { it.clearCaches() }
     private val repo = Repository(webFetcher)
     private val downloader = Downloader()
     private fun str(id: Int, vararg a: Any) = Lang.wrap(app).getString(id, *a)
@@ -219,21 +219,49 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         Installer.failed(app, title, why)
     }
 
-    /** Looks for a newer release. Automatic check at most once a day; [force] is the button in Settings. Never downloads. */
-    fun checkUpdates(force: Boolean) {
-        val prefs = app.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (!force && now - prefs.getLong("last_update_check", 0) < 24L * 3600_000) return
+    /** Looks for a newer release on GitHub. Always ends in a visible result: found, up to date, or an error with its reason. */
+    fun checkUpdates(@Suppress("UNUSED_PARAMETER") force: Boolean = true) {
         if (update.value == UpdateState.Checking) return
         update.value = UpdateState.Checking
         viewModelScope.launch {
             update.value = try {
-                prefs.edit().putLong("last_update_check", now).apply()
                 val latest = UpdateChecker.fetch()
                 val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
-                if (latest != null && UpdateChecker.isNewer(latest.version, current)) UpdateState.Available(latest.version, latest.url)
+                if (latest != null && UpdateChecker.isNewer(latest.version, current)) UpdateState.Available(latest.version, latest.url, latest.apkUrl)
                 else UpdateState.UpToDate
-            } catch (e: Exception) { UpdateState.Error }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: UpdateCheckException) { UpdateState.Error(e.reason)
+            } catch (e: Exception) { UpdateState.Error(e.message ?: str(R.string.err_network)) }
+        }
+    }
+
+    private var autoChecked = false
+    /** At launch, once per app start, only when the setting is on. */
+    fun autoCheckOnOpen() {
+        if (autoChecked) return
+        autoChecked = true
+        if (SearchPrefs.autoUpdate(app)) checkUpdates()
+    }
+
+    val updateDownload = MutableStateFlow<DownloadState>(DownloadState.Idle)
+    private var updateJob: kotlinx.coroutines.Job? = null
+
+    /** Only from the user's tap. Downloads the release APK from GitHub with the in-app downloader; installing is a second tap. */
+    fun downloadUpdate(u: UpdateState.Available) {
+        val apk = u.apkUrl ?: return
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
+            try {
+                updateDownload.value = DownloadState.Working(str(R.string.downloading), 0)
+                var last = -10
+                val file = downloader.download(DownloadRequest(apk, "APKMirrorApp (update)", "", null, "application/vnd.android.package-archive"),
+                    app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)!!) { done, total ->
+                    val pct = Downloader.percent(done, total)
+                    if (pct >= last + 10 || (pct == 100 && last < 100)) { last = pct; updateDownload.value = DownloadState.Working(str(R.string.downloading), pct) }
+                }
+                updateDownload.value = DownloadState.Done(file)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { updateDownload.value = DownloadState.Failed(e.message ?: str(R.string.err_network), u.url) }
         }
     }
 
