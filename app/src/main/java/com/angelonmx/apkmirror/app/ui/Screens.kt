@@ -73,9 +73,30 @@ fun ReleasesScreen(vm: MainViewModel, s: Screen.Releases) {
             }
         }
         if (notice.isNotEmpty()) Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
-        LoadView(state, stringResource(R.string.loading_versions), { vm.retryCurrent() }, { vm.open(Screen.Verify(vm.base + s.appPath)) }) { items ->
-            Text(stringResource(R.string.versions_count, items.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        LoadView(state, stringResource(R.string.loading_versions), { vm.retryCurrent() }, { vm.open(Screen.Verify(vm.base + s.appPath)) }) { pageData ->
+            val items = pageData.releases
+            val info = pageData.info
             LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Column {
+                        info.developer?.let { Text(stringResource(R.string.info_developer, it)) }
+                        info.latestVersion?.let { Text(stringResource(R.string.info_latest_version, it)) }
+                        info.latestDate?.let { Text(stringResource(R.string.info_latest_date, it)) }
+                        info.uploaded?.let { Text(stringResource(R.string.info_uploaded, it)) }
+                        info.fileSize?.let { Text(stringResource(R.string.info_size, it)) }
+                        info.downloads?.let { Text(stringResource(R.string.info_downloads, it)) }
+                        Text(stringResource(R.string.info_first_published_na))
+                        info.description?.let { d ->
+                            Text(stringResource(R.string.info_description), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+                            d.lines().forEach { Text(it, Modifier.padding(top = 4.dp)) }
+                        }
+                        info.whatsNew?.let { d ->
+                            Text(stringResource(R.string.info_whatsnew), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+                            d.lines().forEach { Text(it, Modifier.padding(top = 4.dp)) }
+                        }
+                        Text(stringResource(R.string.versions_count, items.size), Modifier.padding(top = 12.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite })
+                    }
+                }
                 itemsIndexed(items) { i, r ->
                     val tag = if (i == 0) ctx.getString(R.string.latest_tag) else null
                     val spoken = listOfNotNull(r.title, tag, r.variantsText, r.date, r.stats?.spoken(ctx)).joinToString(", ")
@@ -150,8 +171,24 @@ fun DownloadScreen(vm: MainViewModel, s: Screen.Download) {
     val st by vm.download.collectAsState()
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(R.string.download_title, s.appTitle), { vm.back() })
-        Text(s.variant.spoken(ctx))
-        if (s.variant.kind == "BUNDLE") Text(stringResource(R.string.bundle_note))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        val v = s.variant
+        Text(stringResource(R.string.variant_info_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.v_version, v.version))
+        Text(stringResource(R.string.v_type, v.kindLabel(ctx) + (v.splits?.let { " ($it)" } ?: "")))
+        v.build?.let { Text(stringResource(R.string.v_build, it)) }
+        v.date?.let { Text(stringResource(R.string.v_date, it)) }
+        Text(stringResource(R.string.v_arch, v.architecture))
+        Text(stringResource(R.string.v_min, v.minAndroid))
+        Text(stringResource(R.string.v_dpi, v.dpi))
+        val details by vm.variantDetails.collectAsState()
+        when (val dd = details) {
+            Load.Idle -> {}
+            Load.Loading -> Text(stringResource(R.string.loading_details), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            is Load.Fail -> Text(stringResource(R.string.details_failed, dd.message), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            is Load.Ok -> dd.value.forEach { Text(it) }
+        }
+        if (v.kind == "BUNDLE") Text(stringResource(R.string.bundle_note), Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         when (val d = st) {
             DownloadState.Idle -> {
@@ -197,6 +234,7 @@ fun DownloadScreen(vm: MainViewModel, s: Screen.Download) {
                     BigButton(stringResource(R.string.open_browser)) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
                 }
             }
+        }
         }
     }
 }

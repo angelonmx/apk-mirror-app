@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import com.angelonmx.apkmirror.app.Lang
 import com.angelonmx.apkmirror.app.R
 import com.angelonmx.apkmirror.app.SearchPrefs
+import com.angelonmx.apkmirror.app.HomePrefs
 import com.angelonmx.apkmirror.app.Favorites
 import com.angelonmx.apkmirror.app.Fav
 import com.angelonmx.apkmirror.app.Appearance
@@ -72,12 +73,35 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val tab = MutableStateFlow(0)   // 0 Explore, 1 Search, 2 Favorites
     val home = MutableStateFlow<Load<List<AppEntry>>>(Load.Idle)
     private var homeJob: kotlinx.coroutines.Job? = null
-    /** The site's "Latest Uploads", one request, only when the Explore tab opens or the user taps Refresh. */
+    val homeStatus = MutableStateFlow("")
+    /**
+     * The site's recent uploads, only when the Explore tab opens or the user taps Refresh. Page 1 is the home page, further pages
+     * (10 uploads each, 3 s apart) are read only until the chosen number of apps is reached. The list fills in as pages arrive.
+     */
     fun loadHome() {
         homeJob?.cancel()
         home.value = Load.Loading
+        homeStatus.value = ""
         homeJob = viewModelScope.launch {
-            home.value = try { Load.Ok(repo.home()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+            val want = HomePrefs.count(app)
+            val rows = mutableListOf<AppResult>()
+            var page = 1
+            val maxPages = want / 5 + 2
+            try {
+                while (page <= maxPages) {
+                    if (page > 1) homeStatus.value = str(R.string.home_loading_page, page)
+                    rows.addAll(repo.homePage(page))
+                    val all = Parser.groupByApp(rows)
+                    home.value = Load.Ok(all.take(want))
+                    if (all.size >= want) break
+                    page++
+                }
+                homeStatus.value = ""
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) {
+                if (rows.isEmpty()) home.value = message(e)
+                else homeStatus.value = str(R.string.home_partial, Parser.groupByApp(rows).size.coerceAtMost(want))
+            }
         }
     }
 
@@ -98,13 +122,24 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _stack = MutableStateFlow<List<Screen>>(listOf(Screen.Search))
     val stack: StateFlow<List<Screen>> = _stack
     val search = MutableStateFlow<Load<SearchView>>(Load.Idle)
-    val releases = MutableStateFlow<Load<List<Release>>>(Load.Idle)
+    val releases = MutableStateFlow<Load<ReleasesPage>>(Load.Idle)
+    val variantDetails = MutableStateFlow<Load<List<String>>>(Load.Idle)
+    private var detailsJob: kotlinx.coroutines.Job? = null
+    /** Reads the extra facts of the chosen variant (package, size, Android, signatures...). One request, when the variant screen opens. */
+    fun loadVariantDetails(path: String) {
+        detailsJob?.cancel()
+        variantDetails.value = Load.Loading
+        detailsJob = viewModelScope.launch {
+            variantDetails.value = try { Load.Ok(repo.variantDetails(path)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+        }
+    }
     val variants = MutableStateFlow<Load<VariantsPage>>(Load.Idle)
 
     fun open(s: Screen) {
         if (s is Screen.Download) linkStatus.value = ""
         if (s is Screen.Releases) notice.value = ""
         if (s is Screen.Download && downloadJob?.isActive != true) download.value = DownloadState.Idle
+        if (s is Screen.Download) loadVariantDetails(s.variant.path)
         _stack.value = _stack.value + s
         when (s) {
             is Screen.Releases -> loadReleases(s.appPath)
@@ -124,6 +159,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         when (val s = _stack.value.last()) {
             is Screen.Releases -> loadReleases(s.appPath)
             is Screen.Variants -> loadVariants(s.releasePath)
+            is Screen.Download -> loadVariantDetails(s.variant.path)
             else -> {}
         }
     }
@@ -183,7 +219,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         releasesJob?.cancel()
         releases.value = Load.Loading
         releasesJob = viewModelScope.launch {
-            releases.value = try { Load.Ok(repo.releases(appPath)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+            releases.value = try { Load.Ok(repo.appPage(appPath)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
         }
     }
 

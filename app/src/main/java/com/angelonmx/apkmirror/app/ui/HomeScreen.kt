@@ -18,7 +18,7 @@ import com.angelonmx.apkmirror.app.R
 import com.angelonmx.apkmirror.app.SearchPrefs
 import com.angelonmx.apkmirror.app.data.AppEntry
 
-/** Main screen: title left, Search and Settings top right, the search field, then three tabs: Explore, Search, Favorites. */
+/** Main screen: title centered with Settings top right, the tab's own controls, the list, and the three tabs at the bottom. */
 @Composable
 fun SearchScreen(vm: MainViewModel) {
     val tab by vm.tab.collectAsState()
@@ -27,31 +27,44 @@ fun SearchScreen(vm: MainViewModel) {
     LaunchedEffect(tab) { if (tab == 0 && vm.home.value is Load.Idle) vm.loadHome() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(120.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f).semantics { heading() })
-            Button(onClick = { vm.doSearch(query) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.search_button)) }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { vm.open(Screen.Settings) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.settings_button)) }
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            label = { Text(stringResource(R.string.search_hint)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.doSearch(query) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        TabRow(selectedTabIndex = tab) {
-            listOf(R.string.tab_explore, R.string.tab_search, R.string.tab_favorites).forEachIndexed { i, id ->
-                Tab(selected = tab == i, onClick = { vm.tab.value = i }, modifier = Modifier.heightIn(min = 56.dp), text = { Text(stringResource(id)) })
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() })
+            Box(Modifier.width(120.dp), contentAlignment = Alignment.CenterEnd) {
+                OutlinedButton(onClick = { vm.open(Screen.Settings) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.settings_button)) }
             }
         }
-        Spacer(Modifier.height(8.dp))
         when (tab) {
-            0 -> ExploreTab(vm)
-            1 -> SearchTab(vm)
-            else -> FavoritesTab(vm)
+            0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = { vm.loadHome() }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.refresh_recent)) }
+            }
+            1 -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.search_hint)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { vm.doSearch(query) }),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { vm.doSearch(query) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.search_button)) }
+            }
+            else -> {}
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                0 -> ExploreTab(vm)
+                1 -> SearchTab(vm)
+                else -> FavoritesTab(vm)
+            }
+        }
+        NavigationBar {
+            listOf(R.string.tab_explore, R.string.tab_search, R.string.tab_favorites).forEachIndexed { i, id ->
+                NavigationBarItem(selected = tab == i, onClick = { vm.tab.value = i }, icon = { Spacer(Modifier.size(1.dp)) },
+                    label = { Text(stringResource(id), style = MaterialTheme.typography.titleSmall) }, alwaysShowLabel = true,
+                    modifier = Modifier.heightIn(min = 56.dp))
+            }
         }
     }
 }
@@ -73,14 +86,11 @@ private fun AppEntryRow(e: AppEntry, onOpen: () -> Unit) {
 @Composable
 private fun ExploreTab(vm: MainViewModel) {
     val state by vm.home.collectAsState()
+    val status by vm.homeStatus.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.explore_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-            OutlinedButton(onClick = { vm.loadHome() }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.refresh)) }
-        }
-        Spacer(Modifier.height(4.dp))
         LoadView(state, stringResource(R.string.loading_home), { vm.loadHome() }, { vm.open(Screen.Verify(vm.base)) }) { items ->
             Text(stringResource(R.string.apps_count, items.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (status.isNotEmpty()) Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items) { e -> AppEntryRow(e) { vm.open(Screen.Releases(e.appPath, e.name)) } }
             }

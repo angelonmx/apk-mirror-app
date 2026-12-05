@@ -47,3 +47,17 @@ data class AppEntry(
 )
 
 data class SearchPage(val rows: List<AppResult>, val hasNext: Boolean)
+
+/** Facts from the app page, each shown as its own line. Anything the site does not show is null. */
+data class AppInfo(
+    val developer: String?,
+    val description: String?,
+    val whatsNew: String?,
+    val latestVersion: String?,
+    val latestDate: String?,
+    val uploaded: String?,
+    val fileSize: String?,
+    val downloads: String?,
+)
+
+data class ReleasesPage(val info: AppInfo, val releases: List<Release>)

@@ -5,7 +5,7 @@ Native Android app (Kotlin, Jetpack Compose) to search APKMirror, pick a version
 Created by angelonmx. This app is not official. Its functionality tries to simplify downloading an app from APKMirror. Not affiliated with APKMirror.
 
 ## What it does
-- Three tabs on the main screen: Inicio/Explorar (the site's Latest Uploads home list), Buscar (search) and Favoritos (your saved apps).
+- Three tabs at the bottom of the main screen: Explorar (recent uploads from the site, number set in Settings), Buscar (search) and Favoritos (your saved apps).
 - Search, versions, variants (architecture, Android, DPI), and one-tap download. Download only starts when you tap. No crawling, no background fetching, no ad bypass.
 - Search lists one entry per app (name, developer, latest version seen in the results). Tap an app for its versions (latest first), then a version for its variants, then a variant for: Download, Copy download link, Open in browser.
 - Search result limit in Settings (25 to 1000 apps). The first page loads on search; more pages load only when you tap "Load more", one request each.

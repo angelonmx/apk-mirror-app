@@ -13,6 +13,14 @@ object SearchPrefs {
     fun saveAutoUpdate(c: Context, on: Boolean) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putBoolean("auto_update", on).apply() }
 }
 
+/** How many recent apps the Explore tab lists. Each extra page of 10 uploads is one more request, 3 seconds apart. */
+object HomePrefs {
+    val options = listOf(25, 50, 100, 200)
+    const val DEFAULT = 25
+    fun count(c: Context): Int = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("home_count", DEFAULT).takeIf { it in options } ?: DEFAULT
+    fun save(c: Context, n: Int) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putInt("home_count", n).apply() }
+}
+
 /** Appearance choices. Saved as plain preferences. */
 object Appearance {
     val accents = listOf("violet", "blue", "green", "orange", "red", "pink")

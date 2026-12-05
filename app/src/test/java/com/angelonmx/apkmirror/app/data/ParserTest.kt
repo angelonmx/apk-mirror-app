@@ -61,6 +61,22 @@ class ParserTest {
         assertNull(Parser.parseDownloadPageUrl("<html><title>x</title></html>", "https://www.apkmirror.com"))
     }
 
+    @Test fun appInfo() {
+        val html = fx("app_info_example.html")
+        val i = Parser.parseAppInfo(html, Parser.parseReleases(html))
+        assertEquals("Example Dev", i.developer)
+        assertEquals("A made-up app.\nSecond paragraph.", i.description) // advertisement removed
+        assertEquals("Fixed bugs.\nFaster start.", i.whatsNew)
+        assertEquals("2.0", i.latestVersion); assertEquals("January 2, 2030", i.latestDate)
+        assertEquals("10 MB", i.fileSize); assertEquals("42", i.downloads)
+    }
+
+    @Test fun variantDetailsOneLinePerRow() {
+        val d = Parser.parseVariantDetails(fx("variant_details_example.html"))
+        assertEquals(4, d.size)
+        assertTrue(d[0].contains("com.example.app")); assertTrue(d[2].contains("Target: Android 14"))
+    }
+
     @Test fun challengeDetected() {
         assertThrows(ChallengeException::class.java) { Parser.parseSearch(fx("challenge.html")) }
     }

@@ -97,6 +97,39 @@ object Parser {
             .map { Release(it.title, it.path, it.variantsText, it.date, it.stats) }
     }
 
+    private fun paneText(doc: org.jsoup.nodes.Document, anchor: String): String? {
+        val pane = doc.select(".tab-pane").firstOrNull { it.selectFirst("a.doc-anchor[name=$anchor]") != null } ?: return null
+        val notes = pane.selectFirst(".notes") ?: return null
+        notes.select(".ains, .advertisement-text, script, style").remove()
+        val mark = "\u2424"
+        notes.select("br").after(mark); notes.select("p, li, div, h1, h2, h3, h4").prepend(mark)
+        val lines = notes.text().split(mark).map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
+        return lines.joinToString("\n").ifEmpty { null }
+    }
+
+    /** Developer, description, "what's new" and the facts of the newest release, from the app page. */
+    fun parseAppInfo(html: String, releases: List<Release>): AppInfo {
+        val doc = Jsoup.parse(html)
+        val first = releases.firstOrNull()
+        return AppInfo(
+            developer = clean(doc.selectFirst("h3.dev-title a")?.text()),
+            description = paneText(doc, "description"),
+            whatsNew = paneText(doc, "whatsnew"),
+            latestVersion = first?.let { splitTitle(it.title).second ?: it.title },
+            latestDate = first?.date,
+            uploaded = first?.stats?.uploaded,
+            fileSize = first?.stats?.fileSize,
+            downloads = first?.stats?.downloads,
+        )
+    }
+
+    /** The facts block of a variant page, one clean line per row (version, package, size, Android, architecture, uploader...). */
+    fun parseVariantDetails(html: String): List<String> {
+        if (isChallenge(html)) throw ChallengeException()
+        val doc = Jsoup.parse(html)
+        return doc.select(".appspec-row").mapNotNull { clean(it.text())?.replace(Regex("(\\d)([A-Z][a-z])"), "$1, $2") }
+    }
+
     /** Variants plus the release title and stats (taken from the "All releases" row that matches [releasePath]). */
     fun parseVariantsPage(html: String, releasePath: String): VariantsPage {
         val variants = parseVariants(html)

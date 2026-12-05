@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.1
+- The three tabs (Explorar, Buscar, Favoritos) are now at the bottom of the screen.
+- Explorar: title centered, Settings top-right and a "Actualizar lista de aplicaciones recientes" button below it. No search field there.
+- Buscar: search field with the Search button beside it.
+- App screen shows developer, latest version and its date, size, downloads, the description and what's new, each as separate text.
+- Variant screen shows all the variant's details as separate text (version, type, build, date, architecture, minimum Android, density, plus package, size, targets and uploader read from the variant page).
+- Settings: search result limit, recent apps in Explorar (25, 50, 100, 200) and language are single rows ("label: value") that open a dialog with the options.
+
 ## v1.1.0
 - Update alert is now a dialog: version, publish date and changelog as separate text, with "No" (ignore this version), "Más tarde" and "Actualizar ahora".
 - Three tabs on the main screen: Inicio/Explorar (the site's Latest Uploads home list), Buscar and Favoritos.

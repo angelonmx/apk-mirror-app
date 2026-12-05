@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.angelonmx.apkmirror.app.*
 import com.angelonmx.apkmirror.app.R
+import com.angelonmx.apkmirror.app.HomePrefs
 import com.angelonmx.apkmirror.app.data.UpdateChecker
 
 private val categories = listOf(
@@ -45,6 +47,37 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
     }
+}
+
+/** One setting as one row: "label: current value". Opens a dialog on tap. */
+@Composable
+private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val spoken = ctx.getString(R.string.setting_row, label, value)
+    A11yRow(spoken, label, onClick) { Text(spoken, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+}
+
+/** A dialog with one radio choice per option. The current option is spoken as selected. */
+@Composable
+private fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, Modifier.semantics { heading() }) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { i, name ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = i == selected, role = Role.RadioButton, onClick = { onPick(i) }),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = i == selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 56.dp)) { Text(ctx.getString(R.string.dialog_cancel)) } },
+    )
 }
 
 @Composable
@@ -73,19 +106,20 @@ fun SettingsCatScreen(vm: MainViewModel, s: Screen.SettingsCat) {
         when (s.id) {
             "general" -> {
                 var limit by remember { mutableStateOf(SearchPrefs.limit(ctx)) }
-                Section(stringResource(R.string.search_limit_title))
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    SearchPrefs.options.forEach { n ->
-                        val sel = n == limit
-                        OutlinedButton(onClick = { SearchPrefs.save(ctx, n); limit = n }, modifier = Modifier.heightIn(min = 56.dp).padding(end = 8.dp)
-                            .semantics { contentDescription = if (sel) "$n, ${ctx.getString(R.string.language_selected)}" else "$n" }) { Text(if (sel) "✓ $n" else "$n") }
-                    }
-                }
-                Section(stringResource(R.string.language))
+                var homeCount by remember { mutableStateOf(HomePrefs.count(ctx)) }
+                var dialog by remember { mutableStateOf<String?>(null) }
                 val current = Lang.saved(ctx)
-                Lang.codes.forEach { code ->
-                    val name = if (code == "system") ctx.getString(R.string.language_system) else Lang.nativeNames.getValue(code)
-                    Choice(name, code == current, { if (code != current) { Lang.save(ctx, code); (ctx as? Activity)?.recreate() } })
+                fun langName(code: String) = if (code == "system") ctx.getString(R.string.language_system) else Lang.nativeNames.getValue(code)
+                ValueRow(ctx.getString(R.string.search_limit_title), "$limit") { dialog = "limit" }
+                ValueRow(ctx.getString(R.string.home_count_title), "$homeCount") { dialog = "home" }
+                ValueRow(ctx.getString(R.string.language), langName(current)) { dialog = "lang" }
+                when (dialog) {
+                    "limit" -> ChoiceDialog(ctx.getString(R.string.search_limit_title), SearchPrefs.options.map { "$it" }, SearchPrefs.options.indexOf(limit), { i -> SearchPrefs.save(ctx, SearchPrefs.options[i]); limit = SearchPrefs.options[i]; dialog = null }) { dialog = null }
+                    "home" -> ChoiceDialog(ctx.getString(R.string.home_count_title), HomePrefs.options.map { "$it" }, HomePrefs.options.indexOf(homeCount), { i -> HomePrefs.save(ctx, HomePrefs.options[i]); homeCount = HomePrefs.options[i]; dialog = null }) { dialog = null }
+                    "lang" -> ChoiceDialog(ctx.getString(R.string.language), Lang.codes.map { langName(it) }, Lang.codes.indexOf(current), { i ->
+                        val code = Lang.codes[i]; dialog = null
+                        if (code != current) { Lang.save(ctx, code); (ctx as? Activity)?.recreate() }
+                    }) { dialog = null }
                 }
             }
             "appearance" -> {
