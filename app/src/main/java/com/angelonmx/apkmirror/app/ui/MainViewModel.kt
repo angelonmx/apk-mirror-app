@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.ui
+package com.angelonmx.apkmirror.app.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import mx.apkmirror.a11y.Lang
-import mx.apkmirror.a11y.R
-import mx.apkmirror.a11y.data.*
+import com.angelonmx.apkmirror.app.Lang
+import com.angelonmx.apkmirror.app.R
+import com.angelonmx.apkmirror.app.data.*
 
 sealed interface Screen {
     data object Search : Screen

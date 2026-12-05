@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.data
+package com.angelonmx.apkmirror.app.data
 
 /** Read-only facts shown by the site next to each release. APKMirror has no star ratings; these are the popularity signals it shows. */
 data class ReleaseStats(val uploaded: String?, val fileSize: String?, val downloads: String?, val comments: String?) {

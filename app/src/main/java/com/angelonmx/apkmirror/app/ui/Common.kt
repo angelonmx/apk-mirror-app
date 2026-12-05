@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.ui
+package com.angelonmx.apkmirror.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,7 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import mx.apkmirror.a11y.R
+import com.angelonmx.apkmirror.app.R
 
 @Composable
 fun ScreenTitle(text: String) = Text(

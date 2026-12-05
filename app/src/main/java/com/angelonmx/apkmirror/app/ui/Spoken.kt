@@ -1,9 +1,9 @@
-package mx.apkmirror.a11y.ui
+package com.angelonmx.apkmirror.app.ui
 
 import android.content.Context
-import mx.apkmirror.a11y.R
-import mx.apkmirror.a11y.data.ReleaseStats
-import mx.apkmirror.a11y.data.Variant
+import com.angelonmx.apkmirror.app.R
+import com.angelonmx.apkmirror.app.data.ReleaseStats
+import com.angelonmx.apkmirror.app.data.Variant
 
 /** Plain sentences a screen reader reads as one unit, in the app language. */
 fun ReleaseStats.spoken(c: Context): String? = listOfNotNull(

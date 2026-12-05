@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.data
+package com.angelonmx.apkmirror.app.data
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element

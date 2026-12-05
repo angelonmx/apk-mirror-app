@@ -4,10 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "mx.apkmirror.a11y"
+    namespace = "com.angelonmx.apkmirror.app"
     compileSdk = 34
     defaultConfig {
-        applicationId = "mx.apkmirror.a11y"
+        applicationId = "com.angelonmx.apkmirror.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 4

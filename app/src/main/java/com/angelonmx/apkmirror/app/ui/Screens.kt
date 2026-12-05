@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.ui
+package com.angelonmx.apkmirror.app.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -25,9 +25,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import mx.apkmirror.a11y.Lang
-import mx.apkmirror.a11y.R
-import mx.apkmirror.a11y.data.*
+import com.angelonmx.apkmirror.app.Lang
+import com.angelonmx.apkmirror.app.R
+import com.angelonmx.apkmirror.app.data.*
 
 @Composable
 fun SearchScreen(vm: MainViewModel) {

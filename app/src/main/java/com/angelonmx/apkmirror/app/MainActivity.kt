@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y
+package com.angelonmx.apkmirror.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,7 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import mx.apkmirror.a11y.ui.*
+import com.angelonmx.apkmirror.app.ui.*
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()

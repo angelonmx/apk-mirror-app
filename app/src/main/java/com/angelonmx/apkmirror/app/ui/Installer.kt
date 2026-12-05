@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.ui
+package com.angelonmx.apkmirror.app.ui
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,8 +11,8 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import java.io.File
-import mx.apkmirror.a11y.Lang
-import mx.apkmirror.a11y.R
+import com.angelonmx.apkmirror.app.Lang
+import com.angelonmx.apkmirror.app.R
 
 object Installer {
     private const val CHANNEL = "downloads"

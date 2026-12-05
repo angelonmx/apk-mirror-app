@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.data
+package com.angelonmx.apkmirror.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

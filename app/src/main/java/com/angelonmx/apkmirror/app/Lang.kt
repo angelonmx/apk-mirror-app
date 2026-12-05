@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y
+package com.angelonmx.apkmirror.app
 
 import android.content.Context
 import java.util.Locale

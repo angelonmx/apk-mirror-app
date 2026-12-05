@@ -1,4 +1,4 @@
-package mx.apkmirror.a11y.data
+package com.angelonmx.apkmirror.app.data
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -52,7 +52,7 @@ class ParserTest {
     }
 
     @Test fun appPathFromRelease() {
-        assertEquals("/apk/example-dev/example-app/", mx.apkmirror.a11y.ui.MainViewModel.appPathOf("/apk/example-dev/example-app/example-app-2-0-release/"))
+        assertEquals("/apk/example-dev/example-app/", com.angelonmx.apkmirror.app.ui.MainViewModel.appPathOf("/apk/example-dev/example-app/example-app-2-0-release/"))
     }
 
     @Test fun downloadPageUrl() {
