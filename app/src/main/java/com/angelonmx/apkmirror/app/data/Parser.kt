@@ -32,14 +32,16 @@ object Parser {
         val a = rowTitle(r) ?: return@mapNotNull null
         val path = a.attr("href")
         if (path.isEmpty()) return@mapNotNull null
+        val st = statsOf(r)
         AppResult(
             title = clean(a.text()) ?: return@mapNotNull null,
             developer = clean(r.selectFirst("a.byDeveloper")?.text())?.removePrefix("by ")?.trim(),
             path = path,
             variantsText = clean(r.selectFirst(".appRowVariantTag")?.text()),
-            date = clean(r.selectFirst("span.dateyear_utc")?.text()),
+            // The uploads list has no date of its own in the row: it is in the hidden info block as "December 13, 2026 at 8:13PM CST".
+            date = clean(r.selectFirst("span.dateyear_utc")?.text()) ?: clean(st?.uploaded)?.substringBefore(" at ")?.trim()?.ifEmpty { null },
             isRelease = path.trimEnd('/').endsWith("-release"),
-            stats = statsOf(r),
+            stats = st,
         )
     }
 
@@ -51,15 +53,35 @@ object Parser {
     fun parseSearchPage(html: String): SearchPage {
         if (isChallenge(html)) throw ChallengeException()
         val doc = Jsoup.parse(html)
-        return SearchPage(parseRows(doc.select(".appRow")), doc.selectFirst("a.nextpostslink") != null)
+        return SearchPage(parseRows(mainRows(doc)), doc.selectFirst("a.nextpostslink") != null)
     }
 
-    /** The site's home page: the "Latest Uploads" list (falls back to every release row on the page). */
-    fun parseHome(html: String): List<AppResult> {
+    /**
+     * The rows of the page's own list. Every page also repeats a small "Latest Uploads" list and a few
+     * "Popular in the last..." lists in the sidebar; those are never part of the list the screen shows.
+     */
+    private fun mainRows(doc: org.jsoup.nodes.Document): List<Element> =
+        doc.select(".appRow").filter { r -> r.parents().none { p -> p.classNames().any { it.contains("sidebar") } } }
+
+    /** The page number of a site list link ("/uploads/page/3/?appcategory=x" -> 3). */
+    private fun pageNumber(href: String): Int? = Regex("page/(\\d+)/").find(href)?.groupValues?.get(1)?.toIntOrNull()
+
+    /**
+     * One page of the site's uploads list (all recent uploads, or one app's uploads with [appcategory]).
+     * [lastPage] is the number of the last page the site's own pagination offers, when it shows it.
+     */
+    fun parseUploads(html: String): UploadsPage {
         if (isChallenge(html)) throw ChallengeException()
         val doc = Jsoup.parse(html)
-        val widget = doc.select(".listWidget").firstOrNull { it.text().trimStart().startsWith("Latest Uploads", true) }
-        return parseRows((widget ?: doc).select(".appRow")).filter { it.isRelease }
+        val rows = parseRows(mainRows(doc)).filter { it.isRelease }
+        val last = doc.select("a[href*=page/]").mapNotNull { pageNumber(it.attr("href")) }.maxOrNull()
+        return UploadsPage(rows, last, doc.selectFirst("a.nextpostslink") != null)
+    }
+
+    /** The app's own "See more uploads" link value, e.g. "youtube" from /uploads/?appcategory=youtube. */
+    fun appCategory(html: String): String? {
+        val a = Jsoup.parse(html).selectFirst("a[href*=appcategory=]") ?: return null
+        return a.attr("href").substringAfter("appcategory=", "").substringBefore("&").trim().ifEmpty { null }
     }
 
     /** "Telegram 13.4.4" -> ("Telegram", "13.4.4"); "App 2.1 beta" -> ("App", "2.1 beta"). No version found: (title, null). */

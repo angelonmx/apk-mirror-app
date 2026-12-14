@@ -11,6 +11,7 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -73,37 +75,77 @@ fun ReleasesScreen(vm: MainViewModel, s: Screen.Releases) {
             }
         }
         if (notice.isNotEmpty()) Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
-        LoadView(state, stringResource(R.string.loading_versions), { vm.retryCurrent() }, { vm.open(Screen.Verify(vm.base + s.appPath)) }) { pageData ->
-            val items = pageData.releases
-            val info = pageData.info
-            LazyColumn(Modifier.fillMaxSize()) {
+        LoadView(state, stringResource(R.string.loading_versions), { vm.retryCurrent() }, { vm.open(Screen.Verify(vm.base + s.appPath)) }) { v ->
+            val prevLabel = stringResource(R.string.page_prev)
+            val nextLabel = stringResource(R.string.page_next)
+            val pageLabel = v.totalPages?.let { ctx.getString(R.string.versions_page, v.page, it) }
+                ?: ctx.getString(R.string.versions_page_unknown, v.page)
+            val versionsTotal = v.totalVersions ?: v.releases.size
+            LazyColumn(
+                Modifier.fillMaxSize()
+                    .semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(prevLabel) { vm.versionsPage(-1); true },
+                            CustomAccessibilityAction(nextLabel) { vm.versionsPage(1); true },
+                        )
+                    }
+                    .pointerInput(v.page, v.loadingPage) {
+                        var dx = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dx = 0f },
+                            onHorizontalDrag = { _, delta -> dx += delta },
+                            onDragEnd = { if (dx > 120f) vm.versionsPage(-1) else if (dx < -120f) vm.versionsPage(1) },
+                        )
+                    },
+            ) {
                 item {
                     Column {
-                        info.developer?.let { Text(stringResource(R.string.info_developer, it)) }
-                        info.latestVersion?.let { Text(stringResource(R.string.info_latest_version, it)) }
-                        info.latestDate?.let { Text(stringResource(R.string.info_latest_date, it)) }
-                        info.uploaded?.let { Text(stringResource(R.string.info_uploaded, it)) }
-                        info.fileSize?.let { Text(stringResource(R.string.info_size, it)) }
-                        info.downloads?.let { Text(stringResource(R.string.info_downloads, it)) }
+                        v.info.developer?.let { Text(stringResource(R.string.info_developer, it)) }
+                        v.info.latestVersion?.let { Text(stringResource(R.string.info_latest_version, it)) }
+                        v.info.latestDate?.let { Text(stringResource(R.string.info_latest_date, it)) }
+                        v.info.uploaded?.let { Text(stringResource(R.string.info_uploaded, it)) }
+                        v.info.fileSize?.let { Text(stringResource(R.string.info_size, it)) }
+                        v.info.downloads?.let { Text(stringResource(R.string.info_downloads, it)) }
                         Text(stringResource(R.string.info_first_published_na))
-                        info.description?.let { d ->
+                        v.info.description?.let { d ->
                             Text(stringResource(R.string.info_description), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
                             d.lines().forEach { Text(it, Modifier.padding(top = 4.dp)) }
                         }
-                        info.whatsNew?.let { d ->
+                        v.info.whatsNew?.let { d ->
                             Text(stringResource(R.string.info_whatsnew), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
                             d.lines().forEach { Text(it, Modifier.padding(top = 4.dp)) }
                         }
-                        Text(stringResource(R.string.versions_count, items.size), Modifier.padding(top = 12.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite })
+                        Text(stringResource(R.string.versions_count, versionsTotal), Modifier.padding(top = 12.dp).semantics { heading() })
                     }
                 }
-                itemsIndexed(items) { i, r ->
-                    val tag = if (i == 0) ctx.getString(R.string.latest_tag) else null
+                item {
+                    Text(
+                        pageLabel, style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                itemsIndexed(v.pageReleases) { i, r ->
+                    val global = (v.page - 1) * v.perPage + i
+                    val tag = if (global == 0) ctx.getString(R.string.latest_tag) else null
                     val spoken = listOfNotNull(r.title, tag, r.variantsText, r.date, r.stats?.spoken(ctx)).joinToString(", ")
                     A11yRow(spoken, ctx.getString(R.string.open_variants), { vm.open(Screen.Variants(r.path, r.title)) }) {
                         Text(if (tag != null) "${r.title} · $tag" else r.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Text(listOfNotNull(r.variantsText, r.date).joinToString(" · "))
                         r.stats?.spoken(ctx)?.let { Text(it) }
+                    }
+                }
+                item {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        if (v.loadingPage) Text(stringResource(R.string.versions_loading_page, v.page), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        v.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { vm.versionsPage(-1) }, enabled = v.hasPrev && !v.loadingPage, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                                Text(prevLabel)
+                            }
+                            OutlinedButton(onClick = { vm.versionsPage(1) }, enabled = v.hasNext && !v.loadingPage, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                                Text(nextLabel)
+                            }
+                        }
                     }
                 }
             }

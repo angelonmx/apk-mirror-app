@@ -56,27 +56,33 @@ class Repository(private val fetcher: Fetcher, private val base: String = "https
         Parser.parseSearchPage(page(searchUrl(query, page), 10 * 60_000L, ".appRow"))
 
     /** The site's home page "Latest Uploads", grouped one entry per app. One request. */
-    suspend fun home(): List<AppEntry> = Parser.groupByApp(Parser.parseHome(page("$base/", 0, ".listWidget .appRow") { Parser.parseHome(it).isNotEmpty() }))
+    suspend fun home(): List<AppEntry> = Parser.groupByApp(uploadsPage(null, 1).rows)
 
-    /** One page of recent uploads: page 1 is the home page, later pages are the site's own /uploads/ list. One request each. */
-    suspend fun homePage(n: Int): List<AppResult> {
-        val url = if (n <= 1) "$base/" else "$base/uploads/page/$n/"
-        return Parser.parseHome(page(url, 0, ".listWidget .appRow") { Parser.parseHome(it).isNotEmpty() })
+    /** One page of recent uploads: the site's own /uploads/ list, 30 uploads per page. One request each. */
+    suspend fun homePage(n: Int): UploadsPage = uploadsPage(null, n)
+
+    /**
+     * One page of the uploads list, optionally for a single app ([appCategory] is the value of the site's own
+     * "See more uploads" link). Page 1 has no page number in the address.
+     */
+    suspend fun uploadsPage(appCategory: String?, n: Int): UploadsPage {
+        val url = (if (n <= 1) "$base/uploads/" else "$base/uploads/page/$n/") +
+            (appCategory?.let { "?appcategory=" + it } ?: "")
+        return Parser.parseUploads(page(url, 0, ".appRow") { Parser.parseUploads(it).rows.isNotEmpty() })
     }
 
-    /** The app page: its facts and its version list, from one request. */
-    suspend fun appPage(appPath: String): ReleasesPage {
-        val html = page(base + appPath, 0, ".listWidget .appRow") { Parser.parseReleases(it).isNotEmpty() }
+    /** The app page: its facts and the newest versions it shows, from one request. */
+    suspend fun appPage(appPath: String): AppPage {
+        val html = page(base + appPath, 0, ".appRow") { Parser.parseReleases(it).isNotEmpty() }
         val rel = Parser.parseReleases(html)
-        return ReleasesPage(Parser.parseAppInfo(html, rel), rel)
+        return AppPage(Parser.parseAppInfo(html, rel), rel, Parser.appCategory(html))
     }
 
     /** The facts shown on one variant page. One request. */
     suspend fun variantDetails(variantPath: String): List<String> =
         Parser.parseVariantDetails(page(base + variantPath, 0, ".appspec-row") { Parser.parseVariantDetails(it).isNotEmpty() })
 
-    suspend fun releases(appPath: String) = appPage(appPath).releases
-    /** Reads the variant page and returns the URL of the site's own download page (the page behind its button). */
+    suspend fun releases(appPath: String) = appPage(appPath).releases    /** Reads the variant page and returns the URL of the site's own download page (the page behind its button). */
     suspend fun downloadPageUrl(variantPath: String): String? =
         Parser.parseDownloadPageUrl(page(base + variantPath, 60 * 60_000L, ".variants-table .table-row a[href*=download]"), base)
 

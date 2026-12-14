@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.angelonmx.apkmirror.app.R
-import com.angelonmx.apkmirror.app.SearchPrefs
 import com.angelonmx.apkmirror.app.data.AppEntry
 
 /** Main screen: title centered with Settings top right, the tab's own controls, the list, and the three tabs at the bottom. */
@@ -113,7 +112,6 @@ private fun SearchTab(vm: MainViewModel) {
                     if (sv.loadingMore) Text(stringResource(R.string.loading_more), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     sv.moreError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
                     if (sv.hasMore && !sv.loadingMore) BigButton(stringResource(R.string.load_more)) { vm.loadMore() }
-                    if (sv.limitReached) Text(stringResource(R.string.limit_reached, SearchPrefs.limit(ctx)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     else if (!sv.hasMore && !sv.loadingMore && sv.entries.isNotEmpty()) Text(stringResource(R.string.no_more_results))
                 }
             }

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0
+- Explorar now really lists the number of recent apps you chose (25, 50, 100 or 200). Before, it always showed the 10 apps of the sidebar list and the count never changed.
+- Every recent app shows its upload date again, read from the uploads list.
+- Search results no longer stop at 50: "Load more" keeps adding pages for as long as you tap it. The "search result limit" setting is gone.
+- An app's screen now lists every version the site has, from the newest to the oldest, not only the 10 the app page shows.
+- Versions are shown in pages: Settings > General > "Versions per page" (10, 20, 30, 50; default 20). "Previous page" and "Next page" buttons, a horizontal swipe, and the screen reader's actions menu move between pages, and the screen says "page X of N".
+- Changing the number of recent apps reloads the Explorar list with the new count.
+
 ## v1.1.1
 - The three tabs (Explorar, Buscar, Favoritos) are now at the bottom of the screen.
 - Explorar: title centered, Settings top-right and a "Actualizar lista de aplicaciones recientes" button below it. No search field there.

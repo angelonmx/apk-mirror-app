@@ -105,17 +105,17 @@ fun SettingsCatScreen(vm: MainViewModel, s: Screen.SettingsCat) {
         AppBar(title, { vm.back() })
         when (s.id) {
             "general" -> {
-                var limit by remember { mutableStateOf(SearchPrefs.limit(ctx)) }
+                var perPage by remember { mutableStateOf(VersionsPrefs.perPage(ctx)) }
                 var homeCount by remember { mutableStateOf(HomePrefs.count(ctx)) }
                 var dialog by remember { mutableStateOf<String?>(null) }
                 val current = Lang.saved(ctx)
                 fun langName(code: String) = if (code == "system") ctx.getString(R.string.language_system) else Lang.nativeNames.getValue(code)
-                ValueRow(ctx.getString(R.string.search_limit_title), "$limit") { dialog = "limit" }
+                ValueRow(ctx.getString(R.string.versions_per_page_title), "$perPage") { dialog = "perPage" }
                 ValueRow(ctx.getString(R.string.home_count_title), "$homeCount") { dialog = "home" }
                 ValueRow(ctx.getString(R.string.language), langName(current)) { dialog = "lang" }
                 when (dialog) {
-                    "limit" -> ChoiceDialog(ctx.getString(R.string.search_limit_title), SearchPrefs.options.map { "$it" }, SearchPrefs.options.indexOf(limit), { i -> SearchPrefs.save(ctx, SearchPrefs.options[i]); limit = SearchPrefs.options[i]; dialog = null }) { dialog = null }
-                    "home" -> ChoiceDialog(ctx.getString(R.string.home_count_title), HomePrefs.options.map { "$it" }, HomePrefs.options.indexOf(homeCount), { i -> HomePrefs.save(ctx, HomePrefs.options[i]); homeCount = HomePrefs.options[i]; dialog = null }) { dialog = null }
+                    "perPage" -> ChoiceDialog(ctx.getString(R.string.versions_per_page_title), VersionsPrefs.options.map { "$it" }, VersionsPrefs.options.indexOf(perPage), { i -> VersionsPrefs.save(ctx, VersionsPrefs.options[i]); perPage = VersionsPrefs.options[i]; dialog = null }) { dialog = null }
+                    "home" -> ChoiceDialog(ctx.getString(R.string.home_count_title), HomePrefs.options.map { "$it" }, HomePrefs.options.indexOf(homeCount), { i -> HomePrefs.save(ctx, HomePrefs.options[i]); homeCount = HomePrefs.options[i]; vm.homeCountChanged(); dialog = null }) { dialog = null }
                     "lang" -> ChoiceDialog(ctx.getString(R.string.language), Lang.codes.map { langName(it) }, Lang.codes.indexOf(current), { i ->
                         val code = Lang.codes[i]; dialog = null
                         if (code != current) { Lang.save(ctx, code); (ctx as? Activity)?.recreate() }

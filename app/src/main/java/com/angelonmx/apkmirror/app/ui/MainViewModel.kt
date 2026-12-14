@@ -10,6 +10,7 @@ import com.angelonmx.apkmirror.app.Lang
 import com.angelonmx.apkmirror.app.R
 import com.angelonmx.apkmirror.app.SearchPrefs
 import com.angelonmx.apkmirror.app.HomePrefs
+import com.angelonmx.apkmirror.app.VersionsPrefs
 import com.angelonmx.apkmirror.app.Favorites
 import com.angelonmx.apkmirror.app.Fav
 import com.angelonmx.apkmirror.app.Appearance
@@ -34,15 +35,34 @@ sealed interface Load<out T> {
     data class Fail(val message: String, val needsVerification: Boolean = false) : Load<Nothing>
 }
 
-/** The grouped search list. [hasMore]: the site has another page and the limit is not reached yet. */
+/** The grouped search list. [hasMore]: the site has another page of results. */
 data class SearchView(
     val query: String,
     val entries: List<AppEntry>,
     val hasMore: Boolean,
     val loadingMore: Boolean = false,
-    val limitReached: Boolean = false,
     val moreError: String? = null,
 )
+
+/**
+ * One page of an app's version list. [releases] holds every version read so far, newest first; the screen shows
+ * only the slice of the current [page]. [totalVersions] is the site's own count, once it is known.
+ */
+data class VersionsView(
+    val info: AppInfo,
+    val releases: List<Release>,
+    val page: Int,
+    val perPage: Int,
+    val totalVersions: Int?,
+    val allLoaded: Boolean,
+    val loadingPage: Boolean = false,
+    val error: String? = null,
+) {
+    val totalPages: Int? get() = totalVersions?.let { ((it + perPage - 1) / perPage).coerceAtLeast(1) }
+    val pageReleases: List<Release> get() = releases.drop((page - 1) * perPage).take(perPage)
+    val hasPrev: Boolean get() = page > 1
+    val hasNext: Boolean get() = totalPages?.let { page < it } ?: (releases.size > page * perPage || !allLoaded)
+}
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -74,9 +94,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val home = MutableStateFlow<Load<List<AppEntry>>>(Load.Idle)
     private var homeJob: kotlinx.coroutines.Job? = null
     val homeStatus = MutableStateFlow("")
+
     /**
-     * The site's recent uploads, only when the Explore tab opens or the user taps Refresh. Page 1 is the home page, further pages
-     * (10 uploads each, 3 s apart) are read only until the chosen number of apps is reached. The list fills in as pages arrive.
+     * The site's recent uploads (/uploads/, 30 per page), grouped one entry per app, read only until the chosen
+     * number of apps is reached. Each extra page is one more request, 3 s apart. The list fills in as pages arrive.
      */
     fun loadHome() {
         homeJob?.cancel()
@@ -86,14 +107,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             val want = HomePrefs.count(app)
             val rows = mutableListOf<AppResult>()
             var page = 1
-            val maxPages = want / 5 + 2
+            val maxPages = want / 20 + 2
             try {
                 while (page <= maxPages) {
                     if (page > 1) homeStatus.value = str(R.string.home_loading_page, page)
-                    rows.addAll(repo.homePage(page))
+                    val got = repo.homePage(page)
+                    rows.addAll(got.rows)
                     val all = Parser.groupByApp(rows)
                     home.value = Load.Ok(all.take(want))
-                    if (all.size >= want) break
+                    if (all.size >= want || !got.hasNext || got.rows.isEmpty()) break
                     page++
                 }
                 homeStatus.value = ""
@@ -103,6 +125,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 else homeStatus.value = str(R.string.home_partial, Parser.groupByApp(rows).size.coerceAtMost(want))
             }
         }
+    }
+
+    /** The chosen number of recent apps changed: the Explore list reads itself again next time it is shown. */
+    fun homeCountChanged() {
+        homeJob?.cancel()
+        home.value = Load.Idle
+        homeStatus.value = ""
     }
 
     val favorites = MutableStateFlow(Favorites.load(app))
@@ -122,7 +151,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _stack = MutableStateFlow<List<Screen>>(listOf(Screen.Search))
     val stack: StateFlow<List<Screen>> = _stack
     val search = MutableStateFlow<Load<SearchView>>(Load.Idle)
-    val releases = MutableStateFlow<Load<ReleasesPage>>(Load.Idle)
+    val releases = MutableStateFlow<Load<VersionsView>>(Load.Idle)
     val variantDetails = MutableStateFlow<Load<List<String>>>(Load.Idle)
     private var detailsJob: kotlinx.coroutines.Job? = null
     /** Reads the extra facts of the chosen variant (package, size, Android, signatures...). One request, when the variant screen opens. */
@@ -142,7 +171,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (s is Screen.Download) loadVariantDetails(s.variant.path)
         _stack.value = _stack.value + s
         when (s) {
-            is Screen.Releases -> loadReleases(s.appPath)
+            is Screen.Releases -> loadVersions(s.appPath)
             is Screen.Variants -> loadVariants(s.releasePath)
             else -> {}
         }
@@ -157,7 +186,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun retryCurrent() {
         when (val s = _stack.value.last()) {
-            is Screen.Releases -> loadReleases(s.appPath)
+            is Screen.Releases -> loadVersions(s.appPath)
             is Screen.Variants -> loadVariants(s.releasePath)
             is Screen.Download -> loadVariantDetails(s.variant.path)
             else -> {}
@@ -172,17 +201,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private var searchJob: kotlinx.coroutines.Job? = null
-    private var releasesJob: kotlinx.coroutines.Job? = null
-    private var variantsJob: kotlinx.coroutines.Job? = null
     private var rows = mutableListOf<AppResult>()
     private var nextPage = 2
     private var siteHasNext = false
 
     private fun searchView(query: String, loadingMore: Boolean = false, moreError: String? = null): SearchView {
-        val limit = SearchPrefs.limit(app)
         val all = Parser.groupByApp(rows)
-        val reached = all.size >= limit
-        return SearchView(query, all.take(limit), hasMore = siteHasNext && !reached, loadingMore = loadingMore, limitReached = reached, moreError = moreError)
+        return SearchView(query, all, hasMore = siteHasNext, loadingMore = loadingMore, moreError = moreError)
     }
 
     fun doSearch(query: String) {
@@ -199,7 +224,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** One more page of results, only when the user taps "Load more". One request. */
+    /** One more page of results. The list has no limit: it keeps growing while the user asks. One request. */
     fun loadMore() {
         val cur = (search.value as? Load.Ok)?.value ?: return
         if (!cur.hasMore || cur.loadingMore) return
@@ -215,21 +240,132 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun loadReleases(appPath: String) {
-        releasesJob?.cancel()
+    // ---- One app's version list: every version the site has, newest first, shown in pages ----
+
+    private var versionsJob: kotlinx.coroutines.Job? = null
+    private var pageJob: kotlinx.coroutines.Job? = null
+    private var probeJob: kotlinx.coroutines.Job? = null
+    private var versionsPath: String? = null
+    private var versionsCategory: String? = null
+    private var versionsInfo: AppInfo? = null
+    private var loadedReleases = mutableListOf<Release>()
+    private var sitePage = 0
+    private var lastSitePage: Int? = null
+    private var rowsPerSitePage = 30
+    private var totalVersions: Int? = null
+    private var allLoaded = false
+
+    /** Publishes the current state, keeping the page inside the range the list actually has. */
+    private fun publish(page: Int, loading: Boolean = false, error: String? = null) {
+        val info = versionsInfo ?: return
+        val perPage = VersionsPrefs.perPage(app)
+        val pages = totalVersions?.let { ((it + perPage - 1) / perPage).coerceAtLeast(1) }
+        val fixed = if (pages != null) page.coerceIn(1, pages) else page.coerceAtLeast(1)
+        releases.value = Load.Ok(VersionsView(info, loadedReleases.toList(), fixed, perPage, totalVersions, allLoaded, loading, error))
+    }
+
+    /**
+     * Reads the app page (its facts and the newest versions) and the first page of the app's whole uploads list
+     * (the site's own "See more uploads" list, 30 versions per page). Two requests.
+     */
+    private fun loadVersions(appPath: String) {
+        versionsJob?.cancel(); pageJob?.cancel(); probeJob?.cancel()
         releases.value = Load.Loading
-        releasesJob = viewModelScope.launch {
-            releases.value = try { Load.Ok(repo.appPage(appPath)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
+        versionsPath = appPath
+        versionsCategory = null
+        versionsInfo = null
+        loadedReleases = mutableListOf()
+        sitePage = 0
+        lastSitePage = null
+        rowsPerSitePage = 30
+        totalVersions = null
+        allLoaded = false
+        versionsJob = viewModelScope.launch {
+            try {
+                val appPage = repo.appPage(appPath)
+                versionsInfo = appPage.info
+                val category = appPage.appCategory ?: appPath.trimEnd('/').substringAfterLast('/')
+                versionsCategory = category
+                val first = repo.uploadsPage(category, 1)
+                loadedReleases = first.rows.map { it.toRelease() }.toMutableList()
+                sitePage = 1
+                lastSitePage = first.lastPage
+                if (first.rows.isNotEmpty()) rowsPerSitePage = first.rows.size
+                if (first.lastPage == null || first.lastPage <= 1 || !first.hasNext) {
+                    totalVersions = first.rows.size
+                    allLoaded = true
+                }
+                publish(1)
+                learnTotal(category)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { releases.value = message(e) }
+        }
+    }
+
+    /** Reads the site's last page once, only to know the exact number of versions ("page X of N"). Failure is not an error. */
+    private fun learnTotal(category: String) {
+        val last = lastSitePage ?: return
+        if (last <= 1 || totalVersions != null) return
+        probeJob = viewModelScope.launch {
+            try {
+                val page = repo.uploadsPage(category, last)
+                totalVersions = (last - 1) * rowsPerSitePage + page.rows.size
+                publish(currentVersionsPage())
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { /* the list still works; it just does not know how many pages it has */ }
+        }
+    }
+
+    private fun AppResult.toRelease() = Release(title, path, variantsText, date, stats)
+
+    private fun currentVersionsPage(): Int = (releases.value as? Load.Ok)?.value?.page ?: 1
+
+    /** Next (delta +1) or previous (delta -1) page of versions. Reads the site's next page only when that page is not loaded yet. */
+    fun versionsPage(delta: Int) {
+        val cur = (releases.value as? Load.Ok)?.value ?: return
+        if (cur.loadingPage) return
+        val target = cur.page + delta
+        if (target < 1) return
+        if (cur.totalPages != null && target > cur.totalPages!!) return
+        if (target > cur.page && loadedReleases.size < target * cur.perPage && !allLoaded) {
+            releases.value = Load.Ok(cur.copy(page = target, loadingPage = true, error = null))
+            loadUntil(target * cur.perPage, target)
+            return
+        }
+        releases.value = Load.Ok(cur.copy(page = target, error = null))
+    }
+
+    /** Reads the site's next uploads page until [need] versions are loaded (or the list ends). One request per page. */
+    private fun loadUntil(need: Int, page: Int) {
+        pageJob?.cancel()
+        val category = versionsCategory ?: return
+        pageJob = viewModelScope.launch {
+            try {
+                while (loadedReleases.size < need && !allLoaded) {
+                    val next = sitePage + 1
+                    val last = lastSitePage
+                    if (last != null && next > last) { allLoaded = true; break }
+                    val got = repo.uploadsPage(category, next)
+                    sitePage = next
+                    if (got.rows.isEmpty()) { allLoaded = true; break }
+                    loadedReleases.addAll(got.rows.map { it.toRelease() })
+                    if (last != null && next >= last) allLoaded = true
+                    if (last == null && !got.hasNext) allLoaded = true
+                    publish(page, loading = true)
+                }
+                publish(page)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { publish(page, error = (message(e) as Load.Fail).message) }
         }
     }
 
     private fun loadVariants(path: String) {
-        variantsJob?.cancel()
         variants.value = Load.Loading
         variantsJob = viewModelScope.launch {
             variants.value = try { Load.Ok(repo.variants(path)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { message(e) }
         }
     }
+    private var variantsJob: kotlinx.coroutines.Job? = null
 
     /**
      * Runs only from the user's tap on "Descargar". One variant, one request chain:

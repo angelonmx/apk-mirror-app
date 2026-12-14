@@ -2,23 +2,27 @@ package com.angelonmx.apkmirror.app
 
 import android.content.Context
 
-/** How many apps a search may list. Each extra page of results is one more request, so the list grows only when asked. */
+/** Other saved choices. The search list keeps loading pages for as long as the user asks, so it has no limit of its own. */
 object SearchPrefs {
-    val options = listOf(25, 50, 100, 200, 300, 500, 1000)
-    const val DEFAULT = 50
-    fun limit(c: Context): Int = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("search_limit", DEFAULT).takeIf { it in options } ?: DEFAULT
-    fun save(c: Context, n: Int) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putInt("search_limit", n).apply() }
     /** Check for updates when the app opens. On by default. */
     fun autoUpdate(c: Context): Boolean = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getBoolean("auto_update", true)
     fun saveAutoUpdate(c: Context, on: Boolean) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putBoolean("auto_update", on).apply() }
 }
 
-/** How many recent apps the Explore tab lists. Each extra page of 10 uploads is one more request, 3 seconds apart. */
+/** How many recent apps the Explore tab lists. Each page of the site's list is 30 uploads, one request, 3 seconds apart. */
 object HomePrefs {
     val options = listOf(25, 50, 100, 200)
     const val DEFAULT = 25
     fun count(c: Context): Int = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("home_count", DEFAULT).takeIf { it in options } ?: DEFAULT
     fun save(c: Context, n: Int) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putInt("home_count", n).apply() }
+}
+
+/** How many versions one page of an app's version list shows. */
+object VersionsPrefs {
+    val options = listOf(10, 20, 30, 50)
+    const val DEFAULT = 20
+    fun perPage(c: Context): Int = c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("versions_per_page", DEFAULT).takeIf { it in options } ?: DEFAULT
+    fun save(c: Context, n: Int) { c.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putInt("versions_per_page", n).apply() }
 }
 
 /** Appearance choices. Saved as plain preferences. */

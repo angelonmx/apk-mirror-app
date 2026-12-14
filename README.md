@@ -5,10 +5,11 @@ Native Android app (Kotlin, Jetpack Compose) to search APKMirror, pick a version
 Created by angelonmx. This app is not official. Its functionality tries to simplify downloading an app from APKMirror. Not affiliated with APKMirror.
 
 ## What it does
-- Three tabs at the bottom of the main screen: Explorar (recent uploads from the site, number set in Settings), Buscar (search) and Favoritos (your saved apps).
+- Three tabs at the bottom of the main screen: Explorar (the site's recent uploads, the number of apps set in Settings), Buscar (search) and Favoritos (your saved apps).
 - Search, versions, variants (architecture, Android, DPI), and one-tap download. Download only starts when you tap. No crawling, no background fetching, no ad bypass.
-- Search lists one entry per app (name, developer, latest version seen in the results). Tap an app for its versions (latest first), then a version for its variants, then a variant for: Download, Copy download link, Open in browser.
-- Search result limit in Settings (25 to 1000 apps). The first page loads on search; more pages load only when you tap "Load more", one request each.
+- Search lists one entry per app (name, developer, latest version seen in the results). Tap an app for its versions, then a version for its variants, then a variant for: Download, Copy download link, Open in browser.
+- Search has no result limit: the first page loads on search and every tap on "Load more" adds the next page, one request each, for as long as you want.
+- An app's screen lists every version the site has, newest first, in pages. Settings > General > "Versions per page" sets how many (10, 20, 30, 50). "Previous page" and "Next page" buttons, a horizontal swipe, and the actions menu of the screen reader all change page, and it says "page X of N".
 - Languages: system default, Spanish, English, Chinese, Japanese, German, Italian, Portuguese (Settings).
 - Update check: when a newer release exists on GitHub (angelonmx/apk-mirror-app), a dialog shows the version, publish date and changelog, with "No" (ignore this version), "Más tarde" and "Actualizar ahora". It never downloads or installs by itself.
 - Themes and accent colors, light/dark, high contrast (Settings > Apariencia). Downloads can be copied to a folder you choose (Settings > Opciones de descarga).

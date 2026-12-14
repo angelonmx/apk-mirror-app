@@ -82,9 +82,7 @@
     <string name="about_unofficial">Este app não é oficial. Sua função é simplificar o download de um app do APKMirror.</string>
     <string name="about_license">Licença: GNU GPL-3.0. O código-fonte é livre.</string>
     <string name="about_privacy">Este app não coleta nada. Não tem contas, análises nem rastreadores, e não envia dados sobre você a lugar nenhum.</string>
-    <string name="search_limit_title">Limite de resultados da pesquisa (apps)</string>
     <string name="load_more">Carregar mais resultados</string>
-    <string name="limit_reached">Limite de %1$d apps atingido. Você pode mudá-lo em Ajustes.</string>
     <string name="no_more_results">Não há mais resultados.</string>
     <string name="latest_version_found">Última versão encontrada: %1$s</string>
     <string name="latest_tag">mais recente</string>
@@ -174,4 +172,10 @@
     <string name="home_loading_page">Carregando apps recentes, página %1$d</string>
     <string name="home_partial">Não foi possível carregar mais. Mostrando %1$d apps.</string>
     <string name="refresh_recent">Atualizar lista de apps recentes</string>
+    <string name="versions_page">Página %1$d de %2$d</string>
+    <string name="versions_page_unknown">Página %1$d</string>
+    <string name="page_prev">Página anterior</string>
+    <string name="page_next">Próxima página</string>
+    <string name="versions_per_page_title">Versões por página</string>
+    <string name="versions_loading_page">Carregando a página %1$d das versões…</string>
 </resources>

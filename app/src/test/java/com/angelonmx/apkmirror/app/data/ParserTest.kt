@@ -81,12 +81,22 @@ class ParserTest {
         assertThrows(ChallengeException::class.java) { Parser.parseSearch(fx("challenge.html")) }
     }
 
-    @Test fun homeUsesLatestUploadsWidget() {
-        val r = Parser.parseHome(fx("home_example.html"))
-        assertEquals(2, r.size) // both Latest Uploads releases, not the featured widget, not the plain app row
-        assertEquals("Example App 2.0", r[0].title)
-        assertEquals("Example Dev", r[0].developer)
-        assertTrue(r.all { it.isRelease && it.path.contains("/example-app/") })
+    @Test fun uploadsListIgnoresTheSidebarAndReadsTheLastPage() {
+        val p = Parser.parseUploads(fx("uploads_page_example.html"))
+        assertEquals(2, p.rows.size) // the page's own list only: not the sidebar's "Latest Uploads", not the plain app row
+        assertEquals("Example App 3.0", p.rows[0].title)
+        assertEquals("Example Dev", p.rows[0].developer)
+        assertEquals("10 MB", p.rows[0].stats!!.fileSize)
+        assertTrue(p.rows.all { it.isRelease })
+        assertTrue(p.rows.none { it.path.contains("/side/") })
+        assertEquals(10, p.lastPage)
+        assertTrue(p.hasNext)
+    }
+
+    @Test fun appCategoryComesFromTheSiteOwnLink() {
+        val html = """<html><body><a href="/uploads/?appcategory=youtube">See more uploads...</a></body></html>"""
+        assertEquals("youtube", Parser.appCategory(html))
+        assertNull(Parser.appCategory("<html><body>nothing</body></html>"))
     }
 
     @Test fun rateLimiterSpacesRequests() = runTest {

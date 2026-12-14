@@ -48,6 +48,12 @@ data class AppEntry(
 
 data class SearchPage(val rows: List<AppResult>, val hasNext: Boolean)
 
+/** One page of the site's uploads list. [lastPage] is the site's own last page number when it shows it. */
+data class UploadsPage(val rows: List<AppResult>, val lastPage: Int?, val hasNext: Boolean)
+
+/** The app page: its facts, the newest versions it shows, and the value its "See more uploads" link uses. */
+data class AppPage(val info: AppInfo, val releases: List<Release>, val appCategory: String?)
+
 /** Facts from the app page, each shown as its own line. Anything the site does not show is null. */
 data class AppInfo(
     val developer: String?,
@@ -59,5 +65,3 @@ data class AppInfo(
     val fileSize: String?,
     val downloads: String?,
 )
-
-data class ReleasesPage(val info: AppInfo, val releases: List<Release>)
